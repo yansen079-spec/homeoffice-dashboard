@@ -5272,7 +5272,7 @@ $('#importBatch').onclick=async()=>{
 ['#digitalSearch','#digitalCategoryFilter','#digitalStatusFilter'].forEach(sel=>{
   const el=$(sel);
   if(el){
-    el.addEventListener(sel==='#digitalSearch'?'input':'change',()=>renderDigital());
+    if(sel==='#digitalSearch'){let digitalSearchTimerV34;el.addEventListener('input',()=>{clearTimeout(digitalSearchTimerV34);digitalSearchTimerV34=setTimeout(renderDigital,120)});}else{el.addEventListener('change',renderDigital);}
   }
 });
 
@@ -5355,7 +5355,29 @@ let digitalStatusCountsVFix={};
 let digitalProductsV34=[];
 let digitalStatsV34={available:0,claimed:0,delivered:0,total:0};
 let digitalBestSellersV1=[];
-function digitalUnitsV34(pid){return digitalItems.filter(x=>x.product_id===pid)}
+let digitalUnitsIndexV34=new Map();
+let digitalSearchIndexV34=new Map();
+function rebuildDigitalIndexesV34(){
+  const units=new Map(),searchParts=new Map();
+  for(const item of digitalItems){
+    if(!item.product_id)continue;
+    let list=units.get(item.product_id);
+    if(!list){list=[];units.set(item.product_id,list)}
+    list.push(item);
+    let parts=searchParts.get(item.product_id);
+    if(!parts){parts=[];searchParts.set(item.product_id,parts)}
+    if(item.note)parts.push(item.note);
+    if(item.buyer_ref)parts.push(item.buyer_ref);
+  }
+  digitalUnitsIndexV34=units;
+  digitalSearchIndexV34=searchParts;
+}
+function digitalUnitsV34(pid){return digitalUnitsIndexV34.get(pid)||[]}
+function digitalHasStatusV34(pid,status){
+  const count=digitalStatusCountsVFix[pid];
+  if(count&&Number.isFinite(count[status]))return count[status]>0;
+  return digitalUnitsV34(pid).some(x=>x.status===status);
+}
 
 async function loadDigitalBestSellersV1(){
   if(!currentEmployee||currentEmployee.role!=='admin'){
@@ -5444,6 +5466,7 @@ async function loadDigitalSafe(){
       if(rows.length<pageSize)break;
     }
     digitalItems=[...new Map(inventoryRows.map(x=>[x.id,x])).values()];
+    rebuildDigitalIndexesV34();
     digitalStatusCountsVFix={};
     digitalSecrets={};
     let qTotal=sb.from('digital_inventory').select('*',{count:'exact',head:true});
@@ -5485,7 +5508,7 @@ function renderDigital(){
   const q=($('#digitalSearch')?.value||'').trim().toLowerCase(),cat=$('#digitalCategoryFilter')?.value||'',stf=$('#digitalStatusFilter')?.value||'';
   $('#dsAvailable').textContent=digitalStatsV34.available;$('#dsClaimed').textContent=digitalStatsV34.claimed;$('#dsDelivered').textContent=digitalStatsV34.delivered;$('#dsTotal').textContent=digitalStatsV34.total;
   renderDigitalBestSellersV1();
-  let ps=digitalProductsV34.filter(p=>{const u=digitalUnitsV34(p.id);if(cat&&p.category!==cat)return false;if(stf&&!u.some(x=>x.status===stf))return false;if(q&&!([p.product_name,p.category].join(' ').toLowerCase().includes(q)||u.some(x=>[x.note,x.buyer_ref].join(' ').toLowerCase().includes(q))))return false;return true});
+  let ps=digitalProductsV34.filter(p=>{if(cat&&p.category!==cat)return false;if(stf&&!digitalHasStatusV34(p.id,stf))return false;if(q){const hay=((p.product_name||'')+' '+(p.category||'')+' '+(digitalSearchIndexV34.get(p.id)||[]).join(' ')).toLowerCase();if(!hay.includes(q))return false}return true});
   grid.innerHTML=ps.length?ps.map(p=>{const u=digitalUnitsV34(p.id),counts=digitalStatusCountsVFix[p.id],av=counts?.available??u.filter(x=>x.status==='available').length,cl=counts?.claimed??u.filter(x=>x.status==='claimed').length,de=counts?.delivered??u.filter(x=>x.status==='delivered').length,total=counts?.total??u.length;const limit=digitalThresholdV65(p.id),stockLabel=av===0?'Habis':av<=limit?'Menipis':'Tersedia',stockClass=av===0?'sakit':av<=limit?'telat':'hadir',cardStyle=av>0&&av<=limit?'border-color:#facc15;background:#fffdf2;':'';const a=(currentEmployee.role==='admin'||isPaqihDigitalManagerV344())?`<button class="btn" onclick="viewDigitalProductV34('${p.id}')">Lihat Stok</button><button class="btn primary" onclick="addDigitalStockV34('${p.id}')">+ Tambah Stok</button>${av?`<button class="btn primary" onclick="claimDigitalProductV34('${p.id}')">Ambil 1 Stok</button>`:'<button class="btn" disabled>Stok Habis</button>'}`:(av?`<button class="btn primary" onclick="claimDigitalProductV34('${p.id}')">Ambil 1 Stok</button>`:'<button class="btn" disabled>Stok Habis</button>');return `<div class="digital-product-card" style="${cardStyle}"><div class="digital-product-head"><div><b style="font-size:17px">${esc(p.product_name)}</b><div style="margin-top:6px"><span class="categorypill">${esc(p.category)}</span></div></div><span class="badge ${stockClass}">${stockLabel}</span></div><div style="margin-top:10px;font-weight:900">${Number(p.sale_price||0)>0?'Rp'+Number(p.sale_price||0).toLocaleString('id-ID'):'<span style="color:#b45309">Harga belum diisi</span>'}</div><div class="digital-stock-number">${av}</div><div class="muted">stok tersedia</div><div class="muted" style="margin-top:7px">Diambil ${cl} • Total ${total}</div><div class="digital-product-actions">${a}${currentEmployee.role==='admin'?`<button class="btn" onclick="setDigitalThresholdV65('${p.id}')">🔔 Batas ${limit}</button>`:''}</div></div>`}).join(''):'<div class="card">Belum ada produk yang cocok.</div>';
 }
 window.viewDigitalProductV34=async id=>{
