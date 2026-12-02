@@ -2143,6 +2143,12 @@ body.yan-dark{background:#071427!important;color:#e8f0ff!important;color-scheme:
           <button class="btn" type="button" id="systemCareRefreshBtn">Muat Ulang Aplikasi</button>
         </div>
       </div>
+      <div class="card" style="margin-top:14px">
+        <h3 style="margin-top:0">Performance Monitor</h3>
+        <p class="muted">Diagnostik manual untuk waktu muat, beban resource, memori browser (jika didukung), dan jeda panjang UI. Tidak berjalan di latar belakang dan tidak menambahkan beban ke Dashboard.</p>
+        <button class="btn primary" type="button" id="systemCarePerfBtn">Jalankan Diagnostik</button>
+        <div id="systemCarePerfResult" class="muted" role="status" aria-live="polite" style="margin-top:12px">Belum ada pemeriksaan. Jalankan saat HomeOffice terasa lambat.</div>
+      </div>
       <div id="systemCareResult" class="notice" role="status" aria-live="polite" style="margin-top:14px">System Care siap digunakan.</div>
     </section>
   </main>
@@ -7067,9 +7073,39 @@ el('n73Filter').addEventListener('change',e=>{filter=e.target.value;render()});e
     }catch(e){say('Pemeriksaan pembaruan gagal: '+(e?.message||'kesalahan browser'))}
     finally{if(btn)btn.disabled=false}
   }
+  function runPerformanceCheck(){
+    const out=$('systemCarePerfResult'),btn=$('systemCarePerfBtn');if(!out||!btn)return;
+    btn.disabled=true;out.textContent='Mengumpulkan metrik browser...';
+    try{
+      const nav=performance.getEntriesByType('navigation')[0];
+      const resources=performance.getEntriesByType('resource')||[];
+      const mb=n=>(n/1048576).toFixed(1)+' MB';
+      const lines=[];
+      if(nav){
+        lines.push('Waktu muat dokumen: '+Math.round(nav.loadEventEnd||nav.domComplete||0)+' ms');
+        lines.push('DOM siap: '+Math.round(nav.domContentLoadedEventEnd||0)+' ms');
+        lines.push('Respons server: '+Math.round(nav.responseStart-nav.requestStart)+' ms');
+      }else lines.push('Data waktu muat belum tersedia.');
+      lines.push('Resource tercatat: '+resources.length);
+      const transfer=resources.reduce((sum,x)=>sum+(Number(x.transferSize)||0),0);
+      lines.push('Transfer resource terukur: '+mb(transfer));
+      if(performance.memory){
+        lines.push('Memori JS terpakai: '+mb(performance.memory.usedJSHeapSize));
+        lines.push('Batas heap JS browser: '+mb(performance.memory.jsHeapSizeLimit));
+      }else lines.push('Memori JS: tidak diekspos browser ini.');
+      let longTaskNote='Long task: API tidak didukung browser ini.';
+      if(typeof PerformanceObserver!=='undefined'&&PerformanceObserver.supportedEntryTypes?.includes('longtask')){
+        longTaskNote='Long task teramati: metrik hanya tersedia sejak halaman dibuka; diagnostik ini tidak memasang observer baru.';
+      }
+      lines.push(longTaskNote);
+      out.textContent=lines.join(' • ');
+    }catch(e){out.textContent='Diagnostik gagal: '+(e?.message||'kesalahan browser')}
+    finally{btn.disabled=false}
+  }
   function bind(){
     $('systemCareCleanBtn')?.addEventListener('click',clean);
     $('systemCareUpdateBtn')?.addEventListener('click',update);
+    $('systemCarePerfBtn')?.addEventListener('click',runPerformanceCheck);
     $('systemCareRefreshBtn')?.addEventListener('click',()=>location.reload());
     document.querySelector('.nav button[data-page="systemcare"]')?.addEventListener('click',inspect);
   }
