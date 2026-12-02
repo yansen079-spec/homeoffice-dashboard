@@ -7017,7 +7017,7 @@ el('n73Filter').addEventListener('change',e=>{filter=e.target.value;render()});e
 /* YANSTORE SYSTEM CARE: only removes obsolete app cache; never touches business data or auth storage. */
 (function(){
   const CURRENT_CACHE='yansstore-pwa-v75-slip-clean-20261124';
-  const PREFIX='yansstore-pwa-';
+  const PREFIX='homeoffice-pwa-';
   const $=id=>document.getElementById(id);
   const result=()=> $('systemCareResult');
   function say(message){if(result())result().textContent=message;}
