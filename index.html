@@ -7095,7 +7095,7 @@ el('n73Filter').addEventListener('change',e=>{filter=e.target.value;render()});e
       }else lines.push('Memori JS: tidak diekspos browser ini.');
       let longTaskNote='Long task: API tidak didukung browser ini.';
       if(typeof PerformanceObserver!=='undefined'&&PerformanceObserver.supportedEntryTypes?.includes('longtask')){
-        longTaskNote='Long task teramati: metrik hanya tersedia sejak halaman dibuka; diagnostik ini tidak memasang observer baru.';
+        longTaskNote='Long task: belum diukur. Browser mendukung API, tetapi observer belum diaktifkan.';
       }
       lines.push(longTaskNote);
       out.textContent=lines.join(' • ');
