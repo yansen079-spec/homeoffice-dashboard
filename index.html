@@ -994,6 +994,7 @@ body.yan-dark{background:#071427!important;color:#e8f0ff!important;color-scheme:
       <button data-page="myNotes73">✎ My Notes</button>
       <button data-page="routine" id="routineNav">☑ Job Harian</button>
       <button data-page="profile" class="employeeOnly">☺ Profil Saya</button>
+      <button data-page="systemcare">✦ System Care</button>
     </nav>
     <div class="user">
       <b id="sideName"></b>
@@ -2118,6 +2119,31 @@ body.yan-dark{background:#071427!important;color:#e8f0ff!important;color-scheme:
     <section id="profile" class="page hidden">
       <div class="top"><div><h1>Profil Saya</h1><div class="muted">Informasi akun karyawan.</div></div></div>
       <div class="card"><div id="profileContent"></div></div>
+    </section>
+    <section id="systemcare" class="page hidden">
+      <div class="top">
+        <div><h1>✦ System Care</h1><div class="muted">Perawatan ringan HomeOffice tanpa menyentuh data bisnis.</div></div>
+        <span class="badge hadir">Mode aman</span>
+      </div>
+      <div class="card" style="margin-bottom:14px">
+        <h3 style="margin-top:0">Kondisi penyimpanan browser</h3>
+        <div id="systemCareStorage" class="muted" role="status" aria-live="polite">Memeriksa penyimpanan...</div>
+        <div id="systemCareCacheList" class="muted" style="margin-top:8px">Memeriksa cache aplikasi...</div>
+      </div>
+      <div class="card" style="margin-bottom:14px">
+        <h3 style="margin-top:0">Pembersihan cache lama</h3>
+        <p class="muted">Menghapus cache versi lama HomeOffice yang sudah tidak dipakai. Cache aktif dipertahankan.</p>
+        <button class="btn primary" type="button" id="systemCareCleanBtn">Bersihkan Cache Lama</button>
+      </div>
+      <div class="card">
+        <h3 style="margin-top:0">Pembaruan aplikasi</h3>
+        <p class="muted">Memeriksa Service Worker dan versi HomeOffice terbaru. Data akun, produk, stok, transaksi, catatan, dan pengaturan tidak disentuh.</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn" type="button" id="systemCareUpdateBtn">Periksa Pembaruan</button>
+          <button class="btn" type="button" id="systemCareRefreshBtn">Muat Ulang Aplikasi</button>
+        </div>
+      </div>
+      <div id="systemCareResult" class="notice" role="status" aria-live="polite" style="margin-top:14px">System Care siap digunakan.</div>
     </section>
   </main>
 </div>
@@ -6986,5 +7012,70 @@ window.notes73Open=function(){owner=String(currentEmployee.id);filter='all';el('
 el('n73Filter').addEventListener('change',e=>{filter=e.target.value;render()});el('n73Quick').addEventListener('click',()=>edit(null));el('n73New').addEventListener('click',()=>edit(null));el('n73Cancel').addEventListener('click',close);el('n73Search').addEventListener('input',render);el('n73Form').addEventListener('submit',e=>{e.preventDefault();const title=el('n73Title').value.trim(),body=el('n73Body').value.trim();if(!title&&!body){status('Isi judul atau catatan terlebih dahulu.');return}const old=items.find(n=>n.id===editing);const n={id:old?.id||crypto.randomUUID(),title,body,category:el('n73Category').value,checklist:el('n73Checklist').checked,color:el('n73Color').value,pinned:old?.pinned||false,updated:new Date().toISOString()};if(persist(old?items.map(x=>x.id===n.id?n:x):[n,...items])){close();render();status('Catatan tersimpan di browser ini.')}});el('logout').addEventListener('click',()=>{owner='';items=[];close();el('n73Grid').replaceChildren();el('n73Search').value=''});
 })();
 </script>
+
+<script>
+/* YANSTORE SYSTEM CARE: only removes obsolete app cache; never touches business data or auth storage. */
+(function(){
+  const CURRENT_CACHE='yansstore-pwa-v75-slip-clean-20261124';
+  const PREFIX='yansstore-pwa-';
+  const $=id=>document.getElementById(id);
+  const result=()=> $('systemCareResult');
+  function say(message){if(result())result().textContent=message;}
+  async function inspect(){
+    const storage=$('systemCareStorage'),cacheInfo=$('systemCareCacheList');
+    if(!storage||!cacheInfo)return;
+    try{
+      if(navigator.storage?.estimate){
+        const e=await navigator.storage.estimate();
+        const used=Number(e.usage||0),quota=Number(e.quota||0);
+        const mb=n=>(n/1048576).toFixed(1)+' MB';
+        storage.textContent='Penyimpanan origin: '+mb(used)+(quota?' dari '+mb(quota):'')+'.';
+      }else storage.textContent='Informasi kuota penyimpanan tidak didukung browser ini.';
+      if('caches' in window){
+        const keys=await caches.keys();
+        const appKeys=keys.filter(k=>k.startsWith(PREFIX));
+        cacheInfo.textContent='Cache HomeOffice: '+appKeys.length+' versi terdeteksi. Cache aktif dipertahankan.';
+      }else cacheInfo.textContent='Cache Storage tidak tersedia di browser ini.';
+    }catch(e){
+      storage.textContent='Informasi penyimpanan tidak dapat dibaca.';
+      cacheInfo.textContent='Informasi cache tidak dapat dibaca.';
+    }
+  }
+  async function clean(){
+    const btn=$('systemCareCleanBtn');if(!btn)return;
+    btn.disabled=true; say('Membersihkan cache versi lama...');
+    try{
+      if(!('caches' in window)){say('Browser ini tidak mendukung Cache Storage.');return}
+      const keys=await caches.keys();
+      const obsolete=keys.filter(k=>k.startsWith(PREFIX)&&k!==CURRENT_CACHE);
+      const results=await Promise.all(obsolete.map(k=>caches.delete(k)));
+      const removed=results.filter(Boolean).length;
+      say(removed?removed+' cache versi lama berhasil dibersihkan. Cache aktif dan seluruh data bisnis tetap aman.':'Tidak ada cache versi lama yang perlu dibersihkan.');
+      await inspect();
+    }catch(e){say('Pembersihan cache gagal: '+(e?.message||'kesalahan browser'))}
+    finally{btn.disabled=false}
+  }
+  async function update(){
+    const btn=$('systemCareUpdateBtn');if(btn)btn.disabled=true;
+    say('Memeriksa pembaruan HomeOffice...');
+    try{
+      if(!('serviceWorker' in navigator)){say('Service Worker tidak didukung browser ini.');return}
+      const reg=await navigator.serviceWorker.getRegistration('./');
+      if(!reg){say('Service Worker belum terpasang pada halaman ini.');return}
+      await reg.update();
+      say(reg.waiting?'Pembaruan tersedia. Gunakan notifikasi pembaruan untuk memasangnya.':'Pemeriksaan selesai. Tidak ada pembaruan baru yang menunggu.');
+    }catch(e){say('Pemeriksaan pembaruan gagal: '+(e?.message||'kesalahan browser'))}
+    finally{if(btn)btn.disabled=false}
+  }
+  function bind(){
+    $('systemCareCleanBtn')?.addEventListener('click',clean);
+    $('systemCareUpdateBtn')?.addEventListener('click',update);
+    $('systemCareRefreshBtn')?.addEventListener('click',()=>location.reload());
+    document.querySelector('.nav button[data-page="systemcare"]')?.addEventListener('click',inspect);
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',bind,{once:true});else bind();
+})();
+</script>
+
 </body>
 </html>
