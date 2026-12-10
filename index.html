@@ -1992,6 +1992,26 @@ body.yan-dark{background:#071427!important;color:#e8f0ff!important;color-scheme:
     <div class="hl54-stat"><span>Aktivitas</span><b id="hlExercise">-</b><small>menit olahraga</small></div>
   </div>
 
+  <div class="hl54-card" id="homeGymV1" style="margin-bottom:18px">
+<div class="hl54-card-head"><div><h3>Home Gym · Health OS</h3><p>Inventaris: 4 dumbbell × 5 kg · Program pemula</p></div></div>
+<p class="muted">Mulai hanya jika kondisi sehat dan dokter mengizinkan bila ada keluhan. Hentikan latihan jika muncul nyeri dada, pusing atau kesemutan. Istirahat bukan kegagalan.</p>
+<label><input type="checkbox" id="gymReadyV1"> Saya siap berlatih hari ini</label>
+<div style="display:flex;gap:8px;flex-wrap:wrap;margin:12px 0"><select class="input" id="gymDayV1" aria-label="Pilih sesi"><option value="0">Senin · Dada dan trisep</option><option value="1">Selasa · Punggung dan bisep</option><option value="2">Kamis · Kaki dan perut</option><option value="3">Jumat · Bahu dan lengan</option><option value="4">Recovery · Istirahat</option></select><button class="btn" id="gymResetV1" type="button">Reset sesi</button></div>
+<div id="gymExercisesV1"></div><progress id="gymProgressV1" max="3" value="0" style="width:100%;margin:12px 0"></progress><div id="gymStatusV1" aria-live="polite"></div>
+<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px"><b id="gymClockV1">01:00</b><button class="btn" id="gymTimerV1" type="button">Mulai istirahat 60 detik</button><button class="btn" id="gymStopV1" type="button">Stop</button></div>
+<p class="muted">Checklist hanya berlaku untuk sesi terbuka. Catat durasi aktual melalui Check-in Hari Ini di bawah agar tersimpan.</p>
+</div>
+<script>
+(function(){
+const root=document.getElementById('homeGymV1'), q=id=>document.getElementById(id);
+const plans=[['Floor press · 1–2 × 10','Wall push-up · 1–2 × 10','Triceps extension ringan · 1–2 × 8'],['Bent-over row · 1–2 × 10','Bicep curl · 1–2 × 10','Hammer curl · 1–2 × 8'],['Bodyweight squat · 1–2 × 10','Romanian deadlift ringan · 1–2 × 10','Plank · 10–20 detik'],['Shoulder press ringan · 1–2 × 8','Lateral raise tanpa beban · 1–2 × 10','Hammer curl · 1–2 × 8'],[]];
+let timer=null;
+function stop(){clearInterval(timer);timer=null;q('gymClockV1').textContent='01:00'}
+function progress(){const boxes=[...q('gymExercisesV1').querySelectorAll('input')];const n=boxes.filter(b=>b.checked).length;q('gymProgressV1').max=boxes.length||1;q('gymProgressV1').value=n;q('gymStatusV1').textContent=boxes.length?n+' / '+boxes.length+' gerakan selesai':'Recovery: istirahat atau jalan santai bila sehat.'}
+function render(){stop();const area=q('gymExercisesV1');area.replaceChildren();const ready=q('gymReadyV1').checked;for(const name of plans[Number(q('gymDayV1').value)]){const label=document.createElement('label');label.style.cssText='display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #e5e7eb';const box=document.createElement('input');box.type='checkbox';box.disabled=!ready;box.addEventListener('change',progress);label.append(box,document.createTextNode(name));area.append(label)}q('gymTimerV1').disabled=!ready||q('gymDayV1').value==='4';progress()}
+q('gymDayV1').addEventListener('change',render);q('gymReadyV1').addEventListener('change',render);q('gymResetV1').addEventListener('click',render);q('gymStopV1').addEventListener('click',stop);q('gymTimerV1').addEventListener('click',()=>{stop();const end=Date.now()+60000;timer=setInterval(()=>{const s=Math.max(0,Math.ceil((end-Date.now())/1000));q('gymClockV1').textContent='00:'+String(s).padStart(2,'0');if(!s){clearInterval(timer);timer=null;q('gymClockV1').textContent='Selesai'}},250)});render();
+})();
+</script>
   <div class="hl55-advice-card">
     <div class="hl55-advice-head">
       <div>
