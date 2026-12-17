@@ -3,6 +3,66 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<style id="mobile-side-style">
+#sideSwitch{display:none}
+@media screen and (max-width:850px){
+  #app.hidden{display:none!important}
+  #app:not(.hidden){display:block!important;padding-left:56px!important}
+  #app>main.main{width:100%!important;min-width:0;overflow-x:auto}
+  #app>aside.side{position:fixed!important;inset:0 auto 0 0!important;z-index:18;width:56px!important;height:100vh!important;height:100dvh!important;max-height:none!important;display:flex!important;flex-direction:column!important;padding:8px 5px max(8px,env(safe-area-inset-bottom))!important;overflow:hidden!important;border-right:1px solid #8294b333!important;background:#fff}
+  .yan-dark #app>aside.side,#app.yan-dark>aside.side{background:#0a1930!important}
+  #app>aside.side.expanded{width:min(235px,85vw)!important;padding-inline:12px!important;box-shadow:8px 0 26px #10234424}
+  #app .side #sideSwitch{display:block;flex:none;width:44px;height:44px;background:transparent;color:inherit;font-size:22px;border:0;border-radius:10px;cursor:pointer}
+  #app .side .brand{position:absolute;top:20px;left:57px;font-size:17px!important;margin:0!important;white-space:nowrap}
+  #app .side:not(.expanded) :is(.brand,.user){display:none!important}
+  #app .side nav.nav{display:block!important;flex:1 1 auto!important;min-height:0!important;overflow:auto!important;overflow-x:hidden!important;scroll-snap-type:none!important;overscroll-behavior:contain;scrollbar-width:thin;padding:4px 0!important}
+  #app .side nav.nav button{width:100%!important;min-height:44px!important;margin:2px 0!important;padding:9px!important;text-align:left!important;white-space:nowrap!important;font-size:14px!important}
+  #app .side nav.nav button.hidden{display:none!important}
+  #app .side:not(.expanded) nav.nav button[data-symbol]{font-size:0!important;text-align:center!important;padding:0!important}
+  #app .side:not(.expanded) button[data-symbol]::before{content:attr(data-symbol);font-size:19px;line-height:1}
+  #app .side .user{position:static!important;max-height:32dvh;overflow:auto;overflow-wrap:anywhere;flex:none!important;background:transparent!important}
+}
+@media screen and (max-width:560px){
+  #app main :is(.stats,.bossdash,.grid,.stockgrid){grid-template-columns:minmax(0,1fr)!important}
+}
+@media screen and (max-width:850px) and (prefers-reduced-motion:no-preference){
+  #app>aside.side{transition:width .18s ease}
+}
+</style>
+<script>
+document.addEventListener('DOMContentLoaded',()=>{
+  const side=document.querySelector('#app>aside.side');
+  if(!side) return;
+  const nav=side.querySelector('nav.nav');
+  const toggle=document.createElement('button');
+  toggle.id='sideSwitch';
+  toggle.type='button';
+  side.prepend(toggle);
+  const mobile=matchMedia('(max-width:850px)');
+  function show(open){
+    side.classList.toggle('expanded',open);
+    toggle.textContent=open?'×':'☰';
+    toggle.setAttribute('aria-label',open?'Ciutkan menu':'Buka menu HomeOffice');
+    toggle.setAttribute('aria-expanded',String(open));
+  }
+  function icons(){
+    for(const b of nav.querySelectorAll('button')){
+      const words=b.textContent.trim().split(/\s+/);
+      if(!words.length || !words[0]) continue;
+      b.dataset.symbol=words[0].length<=3 && words.length>1?words[0]:Array.from(words[0])[0];
+      b.title=words.join(' ');
+    }
+  }
+  icons();
+  new MutationObserver(icons).observe(nav,{childList:true,subtree:true,characterData:true});
+  show(false);
+  toggle.onclick=()=>show(!side.classList.contains('expanded'));
+  side.addEventListener('click',e=>{if(e.target.closest('nav button,#logout')) show(false)});
+  document.addEventListener('click',e=>{if(side.classList.contains('expanded')&&!side.contains(e.target)) show(false)});
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&side.classList.contains('expanded')){show(false);toggle.focus()}});
+  mobile.addEventListener('change',()=>show(false));
+});
+</script>
 <meta name="theme-color" content="#2563eb">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
