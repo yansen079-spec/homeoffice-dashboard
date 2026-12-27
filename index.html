@@ -2689,6 +2689,10 @@ PIN: 7788" style="min-height:150px;white-space:pre-wrap"></textarea></label>
   <div class="box">
     <h3>Ambil untuk Buyer</h3>
     <input type="hidden" id="claimItemId">
+    <div class="notice" id="claimProduct"></div>
+    <label class="field">Jumlah akun<input type="number" inputmode="numeric" required min="1" step="1" id="claimQty" value="1"></label>
+    <div id="claimQuick" style="display:flex;gap:6px;flex-wrap:wrap;margin:10px 0"><button class="btn" type="button">1</button><button class="btn" type="button">2</button><button class="btn" type="button">3</button><button class="btn" type="button">5</button><button class="btn" type="button">10</button></div>
+    <b id="claimTotal" aria-live="polite"></b>
     <div class="grid">
       <label class="field">Nama / ID Buyer<input id="claimBuyer" placeholder="Contoh: Buyer A / WA 08xxxx"></label>
     </div>
@@ -6455,7 +6459,7 @@ function renderDigital(){
   $('#dsAvailable').textContent=digitalStatsV34.available;$('#dsClaimed').textContent=digitalStatsV34.claimed;$('#dsDelivered').textContent=digitalStatsV34.delivered;$('#dsTotal').textContent=digitalStatsV34.total;
   renderDigitalBestSellersV1();
   let ps=digitalProductsV34.filter(p=>{if(cat&&p.category!==cat)return false;if(stf&&!digitalHasStatusV34(p.id,stf))return false;if(q){const hay=((p.product_name||'')+' '+(p.category||'')+' '+(digitalSearchIndexV34.get(p.id)||[]).join(' ')).toLowerCase();if(!hay.includes(q))return false}return true});
-  grid.innerHTML=ps.length?ps.map(p=>{const u=digitalUnitsV34(p.id),counts=digitalStatusCountsVFix[p.id],av=counts?.available??u.filter(x=>x.status==='available').length,cl=counts?.claimed??u.filter(x=>x.status==='claimed').length,de=counts?.delivered??u.filter(x=>x.status==='delivered').length,total=counts?.total??u.length;const limit=digitalThresholdV65(p.id),stockLabel=av===0?'Habis':av<=limit?'Menipis':'Tersedia',stockClass=av===0?'sakit':av<=limit?'telat':'hadir',cardStyle=av>0&&av<=limit?'border-color:#facc15;background:#fffdf2;':'';const a=(currentEmployee.role==='admin'||isPaqihDigitalManagerV344())?`<button class="btn" onclick="viewDigitalProductV34('${p.id}')">Lihat Stok</button><button class="btn primary" onclick="addDigitalStockV34('${p.id}')">+ Tambah Stok</button>${av?`<button class="btn primary" onclick="claimDigitalProductV34('${p.id}')">Ambil 1 Stok</button>`:'<button class="btn" disabled>Stok Habis</button>'}`:(av?`<button class="btn primary" onclick="claimDigitalProductV34('${p.id}')">Ambil 1 Stok</button>`:'<button class="btn" disabled>Stok Habis</button>');return `<div class="digital-product-card" style="${cardStyle}"><div class="digital-product-head"><div><b style="font-size:17px">${esc(p.product_name)}</b><div style="margin-top:6px"><span class="categorypill">${esc(p.category)}</span></div></div><span class="badge ${stockClass}">${stockLabel}</span></div><div style="margin-top:10px;font-weight:900">${Number(p.sale_price||0)>0?'Rp'+Number(p.sale_price||0).toLocaleString('id-ID'):'<span style="color:#b45309">Harga belum diisi</span>'}</div><div class="digital-stock-number">${av}</div><div class="muted">stok tersedia</div><div class="muted" style="margin-top:7px">Diambil ${cl} • Total ${total}</div><div class="digital-product-actions">${a}${currentEmployee.role==='admin'?`<button class="btn" onclick="setDigitalThresholdV65('${p.id}')">🔔 Batas ${limit}</button>`:''}</div></div>`}).join(''):'<div class="card">Belum ada produk yang cocok.</div>';
+  grid.innerHTML=ps.length?ps.map(p=>{const u=digitalUnitsV34(p.id),counts=digitalStatusCountsVFix[p.id],av=counts?.available??u.filter(x=>x.status==='available').length,cl=counts?.claimed??u.filter(x=>x.status==='claimed').length,de=counts?.delivered??u.filter(x=>x.status==='delivered').length,total=counts?.total??u.length;const limit=digitalThresholdV65(p.id),stockLabel=av===0?'Habis':av<=limit?'Menipis':'Tersedia',stockClass=av===0?'sakit':av<=limit?'telat':'hadir',cardStyle=av>0&&av<=limit?'border-color:#facc15;background:#fffdf2;':'';const a=(currentEmployee.role==='admin'||isPaqihDigitalManagerV344())?`<button class="btn" onclick="viewDigitalProductV34('${p.id}')">Lihat Stok</button><button class="btn primary" onclick="addDigitalStockV34('${p.id}')">+ Tambah Stok</button>${av?`<button class="btn primary" onclick="claimDigitalProductV34('${p.id}')">Ambil Stok</button>`:'<button class="btn" disabled>Stok Habis</button>'}`:(av?`<button class="btn primary" onclick="claimDigitalProductV34('${p.id}')">Ambil Stok</button>`:'<button class="btn" disabled>Stok Habis</button>');return `<div class="digital-product-card" style="${cardStyle}"><div class="digital-product-head"><div><b style="font-size:17px">${esc(p.product_name)}</b><div style="margin-top:6px"><span class="categorypill">${esc(p.category)}</span></div></div><span class="badge ${stockClass}">${stockLabel}</span></div><div style="margin-top:10px;font-weight:900">${Number(p.sale_price||0)>0?'Rp'+Number(p.sale_price||0).toLocaleString('id-ID'):'<span style="color:#b45309">Harga belum diisi</span>'}</div><div class="digital-stock-number">${av}</div><div class="muted">stok tersedia</div><div class="muted" style="margin-top:7px">Diambil ${cl} • Total ${total}</div><div class="digital-product-actions">${a}${currentEmployee.role==='admin'?`<button class="btn" onclick="setDigitalThresholdV65('${p.id}')">🔔 Batas ${limit}</button>`:''}</div></div>`}).join(''):'<div class="card">Belum ada produk yang cocok.</div>';
 }
 window.viewDigitalProductV34=async id=>{
   const p=digitalProductsV34.find(x=>x.id===id);
@@ -6561,8 +6565,59 @@ window.deleteDigitalStockUnitV362=async(itemId,productId)=>{
   viewDigitalProductV34(productId);
 };
 window.addDigitalStockV34=id=>{ensureDynamicDigitalCategoryV349();ensureDigitalDurationV347();const p=digitalProductsV34.find(x=>x.id===id);if(!p)return;$('#digitalEditId').value='';$('#digitalModalTitle').textContent='Tambah Stok - '+p.product_name;$('#digitalCategory').value=p.category;$('#digitalProductName').value=p.product_name;$('#digitalSecret').value='';$('#digitalNote').value='';$('#digitalModal').dataset.v34ProductId=id;openModal('#digitalModal')};
-window.claimDigitalProductV34=id=>{$('#claimItemId').value=id;$('#claimBuyer').value='';openModal('#claimBuyerModal')};
-$('#confirmClaimItem').onclick=async()=>{const buyer=$('#claimBuyer').value.trim();if(!buyer){alert('Isi nama/ID buyer.');return}const r=await sb.rpc('claim_digital_product_v34',{p_product_id:$('#claimItemId').value,p_buyer_ref:buyer});if(r.error){alert(r.error.message);await loadDigitalSafe();return}$('#claimBuyerModal').classList.remove('open');await Promise.allSettled([loadDigitalSafe(),loadSalesSafe()]);const d=r.data||{},cred=d.secret_value||'Credential tidak ditemukan';const m=document.createElement('div');m.className='modal open';m.innerHTML=`<div class="box" style="max-width:620px"><h3 style="margin-top:0">Stok Berhasil Diambil</h3><div class="notice">Stok otomatis sudah berkurang 1 dan dicatat untuk buyer <b>${esc(d.buyer_ref||buyer)}</b>.</div><div class="muted">Produk</div><div style="font-size:18px;font-weight:900;margin:4px 0 14px">${esc(d.product_name||'-')}</div><div class="muted">Credential / Akun</div><div class="secretbox" id="v34ClaimCredential">${esc(cred)}</div><div class="actions"><button class="btn" id="v34CopyClaim">Copy Credential</button><button class="btn primary" id="v34CloseClaim">Selesai</button></div></div>`;document.body.appendChild(m);m.querySelector('#v34CopyClaim').onclick=async()=>{try{await navigator.clipboard.writeText(cred);m.querySelector('#v34CopyClaim').textContent='✓ Sudah Dicopy'}catch(e){prompt('Copy credential:',cred)}};m.querySelector('#v34CloseClaim').onclick=()=>m.remove()};
+let claimingUnits=false;
+window.claimDigitalProductV34=id=>{
+  if(claimingUnits)return;
+  const p=digitalProductsV34.find(x=>x.id===id);
+  const av=Number(digitalStatusCountsVFix[id]?.available??digitalUnitsV34(id).filter(x=>x.status==='available').length);
+  const q=$('#claimQty'),btn=$('#confirmClaimItem');
+  $('#claimItemId').value=id;
+  $('#claimBuyer').value='';
+  $('#claimProduct').textContent=p.product_name+' · '+av+' tersedia';
+  q.max=Math.min(av,50);
+  q.value=1;
+  q.oninput=()=>{
+    const n=q.valueAsNumber;
+    btn.disabled=!q.checkValidity()||claimingUnits;
+    btn.textContent=btn.disabled?'Cek jumlah':'Ambil '+n+' akun';
+    $('#claimTotal').textContent=btn.disabled?'Masukkan 1–'+q.max+' akun':n+' akun · Total Rp'+(n*Number(p.sale_price||0)).toLocaleString('id-ID');
+  };
+  document.querySelectorAll('#claimQuick button').forEach(b=>{
+    b.disabled=Number(b.textContent)>Number(q.max);
+    b.onclick=()=>{q.value=b.textContent;q.oninput()};
+  });
+  q.oninput();
+  openModal('#claimBuyerModal');
+  $('#claimBuyer').focus();
+};
+$('#confirmClaimItem').onclick=async()=>{
+  const buyer=$('#claimBuyer').value.trim(),q=$('#claimQty'),n=q.valueAsNumber;
+  if(claimingUnits||!q.reportValidity())return;
+  if(!buyer){alert('Isi nama/ID buyer.');return}
+  const id=$('#claimItemId').value,modal=$('#claimBuyerModal');
+  claimingUnits=true;
+  modal.inert=true;
+  $('#confirmClaimItem').textContent='Mengambil…';
+  try{
+    const r=await sb.rpc('claim_digital_bulk',{p_product_id:id,p_buyer_ref:buyer,p_qty:n});
+    if(r.error&&r.status>=400&&r.status<500&&r.error.code==='P0001'){
+      alert('Pengambilan dibatalkan. '+r.error.message);
+      return;
+    }
+    if(r.error||!Array.isArray(r.data)||r.data.length!==n||r.data.some(x=>!x.secret_value))throw Error();
+    modal.classList.remove('open');
+    const d=r.data[0],cred=r.data.map((x,i)=>n===1?x.secret_value:'Akun '+(i+1)+'\n'+x.secret_value).join('\n\n');
+    const m=document.createElement('div');m.className='modal open';m.innerHTML=`<div class="box" style="max-width:620px"><h3 style="margin-top:0">Stok Berhasil Diambil</h3><div class="notice">Stok berkurang ${n} dan dicatat untuk buyer <b>${esc(d.buyer_ref||buyer)}</b>.</div><div class="muted">Produk</div><div style="font-size:18px;font-weight:900;margin:4px 0 14px">${esc(d.product_name||'-')}</div><div class="muted">Credential / Akun</div><div class="secretbox" style="white-space:pre-wrap;overflow:auto;max-height:42vh;overflow-wrap:anywhere" id="v34ClaimCredential">${esc(cred)}</div><div class="actions"><button class="btn" id="v34CopyClaim">Salin semua</button><button class="btn primary" id="v34CloseClaim">Selesai</button></div></div>`;document.body.appendChild(m);m.querySelector('#v34CopyClaim').onclick=async()=>{try{await navigator.clipboard.writeText(cred);m.querySelector('#v34CopyClaim').textContent='✓ Sudah Dicopy'}catch(e){const range=document.createRange();range.selectNodeContents(m.querySelector('.secretbox'));const sel=getSelection();sel.removeAllRanges();sel.addRange(range);m.querySelector('#v34CopyClaim').textContent='Teks dipilih · Salin manual'}};m.querySelector('#v34CloseClaim').onclick=()=>m.remove()
+  }catch{
+    modal.classList.remove('open');
+    alert('Hasil belum terkonfirmasi. Cek riwayat stok dan penjualan sebelum mengambil lagi.');
+  }finally{
+    claimingUnits=false;
+    modal.inert=false;
+    q.oninput();
+    await Promise.allSettled([loadDigitalSafe(),loadSalesSafe()]);
+  }
+};
 $('#addDigitalItem').onclick=()=>{delete $('#digitalModal').dataset.v34ProductId;$('#digitalEditId').value='';$('#digitalModalTitle').textContent='Tambah Produk / Stok Digital';$('#digitalCategory').value='Netflix';$('#digitalProductName').value='';$('#digitalSecret').value='';$('#digitalNote').value='';openModal('#digitalModal')};
 $('#saveDigitalItem').onclick=async()=>{const category=getDigitalCategoryV349(),product_name=$('#digitalProductName').value.trim(),secret=$('#digitalSecret').value.trim(),note=$('#digitalNote').value.trim()||null;if(!category){alert('Kategori wajib diisi.');return}if(!product_name||!secret){alert('Produk dan credential wajib diisi.');return}let pid=$('#digitalModal').dataset.v34ProductId;if(!pid){let r=await sb.from('digital_products').select('*').eq('category',category).eq('product_name',product_name).maybeSingle();if(!r.data){r=await sb.from('digital_products').insert({category,product_name}).select().single();if(r.error){alert(r.error.message);return}}pid=r.data.id}const startV347=$('#digitalStartDateV347')?.value||null,durationValueV347=Number($('#digitalDurationValueV347')?.value||0)||null,durationUnitV347=$('#digitalDurationUnitV347')?.value||null;const a=await sb.rpc('add_digital_stock_v347',{p_product_id:pid,p_secret_value:secret,p_note:note,p_start_date:startV347,p_duration_value:durationValueV347,p_duration_unit:durationUnitV347});if(a.error){alert(a.error.message);return}delete $('#digitalModal').dataset.v34ProductId;$('#digitalModal').classList.remove('open');await loadDigitalSafe()};
 $('#importBatch').onclick=async()=>{if(!digitalBatchPreview.length)return;if(!confirm('Import '+digitalBatchPreview.length+' item?'))return;let ok=0;for(const it of digitalBatchPreview){let p=await sb.from('digital_products').select('*').eq('category',it.category).eq('product_name',it.product_name).maybeSingle();if(!p.data){p=await sb.from('digital_products').insert({category:it.category,product_name:it.product_name}).select().single();if(p.error)continue}const r=await sb.rpc('add_digital_stock_v34',{p_product_id:p.data.id,p_secret_value:it.secret_value,p_note:it.note});if(!r.error)ok++}alert(ok+' item berhasil diimport.');$('#digitalBatchModal').classList.remove('open');await loadDigitalSafe()};
