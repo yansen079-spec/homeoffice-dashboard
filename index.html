@@ -3147,19 +3147,24 @@ const businessHub=(()=>{
     select.onchange=draw;
     draw();
   }
+  const intanAliases=new Set(['reseler intan','riseller intan','reseller intan']);
+  function buyerId(value){
+    const id=String(value??'').trim();
+    return intanAliases.has(id.toLowerCase())?'reseller intan':id;
+  }
   async function buyers(token){
     const rows=await readDashboardPages(()=>sb.from('sales_transactions').select('id,customer_name,amount').gt('amount',0).order('id'));
     if(token!==version)return;
     let rewards=null;
     try{
       const history=await readDashboardPages(()=>sb.from('homeoffice_buyer_rewards').select('customer_id,given_at').order('customer_id'));
-      rewards=new Map(history.map(row=>[row.customer_id,row.given_at]));
+      rewards=new Map(history.map(row=>[buyerId(row.customer_id),row.given_at]));
     }catch(error){console.warn('Riwayat hadiah tidak tersedia',error)}
     if(token!==version)return;
     const customers=new Map();
     const seen=new Set();
     for(const row of rows){
-      const id=String(row.customer_name??'').trim();
+      const id=buyerId(row.customer_name);
       if(!id||id==='-'||seen.has(row.id))continue;
       seen.add(row.id);
       customers.set(id,(customers.get(id)||0)+1);
@@ -3174,7 +3179,8 @@ const businessHub=(()=>{
       const term=search.value.trim().toLowerCase();
       const list=panel.querySelector('.listBiz');
       list.innerHTML=ranking.map(([id,count],i)=>{
-        if(!id.toLowerCase().includes(term)||(eligible.checked&&count<100))return '';
+        const matches=id.toLowerCase().includes(term)||(id==='reseller intan'&&[...intanAliases].some(alias=>alias.includes(term)));
+        if(!matches||(eligible.checked&&count<100))return '';
         let status='<small>'+(100-count)+' lagi</small>';
         if(count>=100)status='<b class="goodBiz">🎁 Cek hadiah</b>';
         if(rewards?.has(id))status='<b class="goodBiz">Sudah diberikan · '+new Date(rewards.get(id)).toLocaleDateString('id-ID')+'</b>';
