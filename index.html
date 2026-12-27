@@ -1146,6 +1146,39 @@ body.yan-dark{background:#071427!important;color:#e8f0ff!important;color-scheme:
 #bossNotifyPanel .alertDetail button{background:#edf3ff;color:#215bdc;padding:8px;border-radius:8px}
 #bossNotifyPanel .alertDetail .readOne{background:transparent;color:var(--sub);padding:7px 0 0;font-size:12px}
 </style>
+<style id="layoutControls">
+#desktopMenu{display:none}
+@media screen and (min-width:851px){
+  #app .side .brand{padding-right:38px;font-size:17px}
+  #app #desktopMenu{display:block;position:absolute;top:12px;right:9px;width:32px;height:32px;border:1px solid #94a3b855;border-radius:9px;background:transparent;color:inherit;font-size:21px;cursor:pointer}
+  #app.slimMenu{grid-template-columns:64px minmax(0,1fr)!important}
+  #app.slimMenu>aside.side{width:64px!important;padding:56px 6px 10px!important}
+  #app.slimMenu #desktopMenu{right:15px}
+  #app.slimMenu .side :is(.brand,.menuLabel,.user){display:none!important}
+  #app.slimMenu .side nav.nav{padding:0!important}
+  #app.slimMenu .side nav.nav button{font-size:0!important;justify-content:center;gap:0;min-height:40px!important;padding:0!important}
+}
+#app main.main{min-width:0}
+#widgetGrid{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
+#widgetGrid .widget{min-width:0}
+#widgetGrid .widget>div:last-child{margin-block:0!important}
+#dashboard .layoutTools,#dashboard .widgetHandle{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#dashboard .widgetHandle{cursor:grab;background:#f4f7fb;border-radius:10px;padding:8px;margin-bottom:6px}
+#dashboard .widgetHandle b{margin-right:auto;font-size:13px}
+#dashboard .widgetHandle button{padding:6px 10px;font-size:13px}
+#dashboard .widget.dropHere{outline:2px dashed #427afa;outline-offset:3px}
+#dashboard #layoutTray{padding:12px;border:1px solid #94a3b855;border-radius:12px}
+#dashboard #layoutTray span{font-size:13px}
+#dashboard .widget[hidden],#dashboard .layoutTools[hidden],#dashboard .widgetHandle[hidden],#dashboard #editLayout[hidden]{display:none!important}
+.yan-dark #dashboard .widgetHandle{background:#182b48}
+@media(min-width:1200px){
+  #widgetGrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #widgetGrid .widget{grid-column:1/-1}
+  #widgetGrid .widget.pair{grid-column:auto}
+  #dashboard #widgetGrid .pair .dash43-kpis,#dashboard #widgetGrid .pair .dash43-warehouse-grid,#dashboard #widgetGrid .pair .sales-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #widgetGrid .pair .dash43-section-head{flex-wrap:wrap}
+}
+</style>
 </head>
 <body>
 <section id="login" class="login">
@@ -1172,6 +1205,7 @@ body.yan-dark{background:#071427!important;color:#e8f0ff!important;color-scheme:
     <button id="markAllBossNotify">Tandai semua dibaca</button>
   </div>
   <aside class="side">
+    <button id="desktopMenu" type="button" aria-label="Ciutkan sidebar">‹</button>
     <div class="brand">HomeOffice</div>
     <nav class="nav" aria-label="Menu utama">
       <div class="menuGroup">
@@ -1230,6 +1264,12 @@ body.yan-dark{background:#071427!important;color:#e8f0ff!important;color-scheme:
           <div id="welcome" class="dash43-welcome"></div>
           <div id="realtimeStatus" class="muted dash43-realtime">● Menghubungkan realtime...</div>
         </div>
+        <button class="btn hidden" id="editLayout">Atur dashboard</button>
+        <div class="layoutTools" id="layoutActions" hidden>
+          <button class="btn" id="resetLayout">Reset</button>
+          <button class="btn" id="cancelLayout">Batal</button>
+          <button class="btn primary" id="saveLayout">Simpan tata letak</button>
+        </div>
         <div class="dash43-date-pill">
           <span class="dash43-date-icon">📅</span>
           <div class="dash43-date-copy">
@@ -1239,7 +1279,7 @@ body.yan-dark{background:#071427!important;color:#e8f0ff!important;color-scheme:
         </div>
       </div>
 
-      <div class="dash43-kpis">
+      <div id="teamStats" class="dash43-kpis">
         <div class="dash43-kpi adminOnly">
           <div class="dash43-kpi-icon green">👥</div>
           <div><span>Karyawan Aktif</span><b id="dE">0</b><small>Tim aktif saat ini</small></div>
@@ -1363,6 +1403,7 @@ body.yan-dark{background:#071427!important;color:#e8f0ff!important;color-scheme:
           </div>
         </div>
       </div>
+      <div id="layoutTray" class="layoutTools" hidden></div>
     </section>
     <section id="attendance" class="page hidden">
       <div class="att44-head">
@@ -2769,6 +2810,144 @@ $('#logout').onclick=async()=>{
   finally{location.reload()}
 };
 
+function setupHomeLayout(userId,isBoss){
+  const app=$('#app');
+  const toggle=$('#desktopMenu');
+  const menuKey='homeoffice.sidebar.'+userId;
+  function setMenu(compact){
+    app.classList.toggle('slimMenu',compact);
+    toggle.textContent=compact?'›':'‹';
+    toggle.title=compact?'Buka sidebar':'Ciutkan sidebar';
+    toggle.setAttribute('aria-label',toggle.title);
+    toggle.setAttribute('aria-expanded',String(!compact));
+  }
+  try{setMenu(localStorage.getItem(menuKey)==='1')}catch{setMenu(false)}
+  toggle.onclick=()=>{
+    const compact=!app.classList.contains('slimMenu');
+    setMenu(compact);
+    try{localStorage.setItem(menuKey,compact?'1':'0')}catch{}
+  };
+  if(!isBoss||$('#widgetGrid'))return;
+  const key='homeoffice.widgets.v1.'+userId;
+  const widgets=[
+    ['liveSales70','Penjualan hari ini'],
+    ['monthlyGoalCard','Target omzet'],
+    ['teamStats','Absensi hari ini'],
+    ['dashWarehouseToday','Ringkasan stok'],
+    ['salesDashboardBlock','Transaksi terbaru'],
+    ['bossDashboardExtra','Karyawan dan operasional']
+  ];
+  const defaults=widgets.map(([id])=>id);
+  let saved=defaults.slice();
+  try{
+    const stored=JSON.parse(localStorage.getItem(key));
+    if(Array.isArray(stored)){
+      const valid=[...new Set(stored.filter(id=>defaults.includes(id)))];
+      if(valid.length)saved=valid;
+    }
+  }catch{}
+  let order=saved.slice();
+  let editing=false;
+  let dragged=null;
+  const grid=document.createElement('div');
+  grid.id='widgetGrid';
+  const tray=$('#layoutTray');
+  tray.before(grid);
+  const slots=new Map();
+  function move(id,index){
+    order.splice(order.indexOf(id),1);
+    order.splice(index,0,id);
+    draw();
+  }
+  function clearDrag(){
+    dragged=null;
+    slots.forEach(slot=>slot.classList.remove('dropHere'));
+  }
+  for(const [id,label] of widgets){
+    const slot=document.createElement('div');
+    slot.className='widget';
+    const handle=document.createElement('div');
+    handle.className='widgetHandle';
+    handle.draggable=true;
+    handle.innerHTML='<b>⠿　'+label+'</b><button class="btn">↑</button><button class="btn">↓</button><button class="btn">Sembunyikan</button>';
+    const [up,down,hide]=handle.querySelectorAll('button');
+    up.setAttribute('aria-label','Naikkan '+label);
+    down.setAttribute('aria-label','Turunkan '+label);
+    up.onclick=()=>move(id,order.indexOf(id)-1);
+    down.onclick=()=>move(id,order.indexOf(id)+1);
+    hide.onclick=()=>{order=order.filter(item=>item!==id);draw()};
+    handle.ondragstart=event=>{
+      dragged=id;
+      event.dataTransfer.setData('text/plain',id);
+    };
+    handle.ondragend=clearDrag;
+    slot.ondragover=event=>{
+      if(!dragged||dragged===id)return;
+      event.preventDefault();
+      slot.classList.add('dropHere');
+    };
+    slot.ondragleave=()=>slot.classList.remove('dropHere');
+    slot.ondrop=event=>{
+      if(!dragged)return;
+      event.preventDefault();
+      move(dragged,order.indexOf(id));
+      clearDrag();
+    };
+    slot.append(handle,document.getElementById(id));
+    slots.set(id,slot);
+    grid.append(slot);
+  }
+  function draw(){
+    $('#editLayout').hidden=editing;
+    $('#layoutActions').hidden=!editing;
+    tray.hidden=!editing;
+    tray.replaceChildren();
+    const caption=document.createElement('span');
+    caption.textContent=order.length===widgets.length?'Semua kartu ditampilkan':'Tampilkan kembali';
+    tray.append(caption);
+    for(const [id,label] of widgets){
+      const slot=slots.get(id);
+      slot.hidden=!order.includes(id);
+      slot.firstChild.hidden=!editing;
+      slot.classList.remove('pair');
+      if(!slot.hidden)continue;
+      const add=document.createElement('button');
+      add.className='btn';
+      add.textContent='+ '+label;
+      add.onclick=()=>{order.push(id);draw()};
+      tray.append(add);
+    }
+    let previous=null;
+    order.forEach((id,index)=>{
+      const slot=slots.get(id);
+      const [up,down,hide]=slot.firstChild.querySelectorAll('button');
+      up.disabled=index===0;
+      down.disabled=index===order.length-1;
+      hide.disabled=order.length===1;
+      grid.append(slot);
+      if(id==='liveSales70'||id==='bossDashboardExtra')previous=null;
+      else if(previous){
+        previous.classList.add('pair');
+        slot.classList.add('pair');
+        previous=null;
+      }else previous=slot;
+    });
+    if(live70SalesReady)renderLiveSalesV70();
+  }
+  $('#editLayout').onclick=()=>{editing=true;draw()};
+  $('#resetLayout').onclick=()=>{order=defaults.slice();draw()};
+  $('#cancelLayout').onclick=()=>{order=saved.slice();editing=false;draw()};
+  $('#saveLayout').onclick=()=>{
+    try{localStorage.setItem(key,JSON.stringify(order))}
+    catch{alert('Tata letak gagal disimpan di browser ini.');return}
+    saved=order.slice();
+    editing=false;
+    draw();
+  };
+  $('#editLayout').classList.remove('hidden');
+  draw();
+}
+
 async function boot(user){
   currentAuth=user;
   const {data:emp,error}=await sb.from('employees')
@@ -2793,10 +2972,6 @@ async function boot(user){
   const isBoss=emp.role==='admin';
   dashboard.classList.toggle('boss-overview',isBoss);
   dashboard.querySelector('h1').textContent=isBoss?'Ringkasan hari ini':'Dashboard';
-  if(isBoss){
-    const attendanceCards=dashboard.querySelector('.dash43-kpis');
-    attendanceCards.before($('#liveSales70'),$('#monthlyGoalCard'));
-  }
   $('#sideName').textContent=emp.full_name;
   $('.side .user').dataset.initial=Array.from((emp.full_name||'A').trim())[0]||'A';
   $('#sideRole').textContent=emp.role==='admin'?'Bos / Administrator':emp.job_title||'Karyawan';
@@ -2825,6 +3000,7 @@ async function boot(user){
   $$('.adminOnly').forEach(x=>x.classList.toggle('hidden',emp.role!=='admin'));
   $$('.employeeOnly').forEach(x=>x.classList.toggle('hidden',emp.role==='admin'));
   go('dashboard');
+  setupHomeLayout(user.id,isBoss);
   const failures=[];
   const run=async(name,fn)=>{try{await fn();}catch(e){failures.push(name);console.error('Dashboard load:',name,e);}};
   if(emp.role==='admin')await run('Notifikasi',loadBossNotificationReadsSafe);
