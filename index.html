@@ -1195,6 +1195,48 @@ body.yan-dark{background:#071427!important;color:#e8f0ff!important;color-scheme:
   #dashboard #widgetGrid .pair #salesDashboardBlock .sales-kpis{grid-template-columns:1fr 1.45fr 1.2fr 1fr}
 }
 </style>
+<style>
+#app .side [data-page="biz"]{--menu-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7'%3E%3Cpath d='M3 7h18v14H3zM8 7V3h8v4M3 13h18M12 11v4'/%3E%3C/svg%3E")}
+#biz{--edge:#94a3b846;--accent:#215ddd}
+#bizTabs,#biz .toolsBiz{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:16px}
+#biz button{cursor:pointer}
+#bizTabs button,#biz .dayBiz{background:transparent;border:1px solid var(--edge);color:inherit;border-radius:10px;padding:10px 13px;font:600 14px "Segoe UI",sans-serif}
+#biz button[aria-pressed="true"]{background:#215ddd;color:white}
+#biz h2{font-size:19px;margin:0 0 12px}
+#biz .lineBiz{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 0;border-bottom:1px solid var(--edge);overflow-wrap:anywhere}
+#biz small{display:block;font-size:13px;opacity:.78;margin:5px 0;line-height:1.45}
+#biz .lineBiz>div{min-width:0}
+#biz .goodBiz{background:#dcf8ec;color:#066247;border-radius:8px;padding:6px 10px;font-size:13px}
+#biz .calendarBiz{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));text-align:center;gap:5px;margin:15px 0}
+#biz .dayBiz{min-height:60px;padding:6px 0;position:relative}
+#biz .dayBiz i{display:block;font-size:11px;font-style:normal;margin-top:3px}
+#biz .dayBiz.hasBiz:not([aria-pressed="true"]){background:#e6efff;color:#1845a3}
+#biz .fieldsBiz{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:14px}
+#biz .input{max-width:100%;min-width:0}
+#biz label .input{width:100%;margin-top:6px}
+#biz .resultBiz{background:#10254c;color:white;padding:20px;border-radius:16px;margin-top:18px}
+#biz .resultBiz strong{font-size:26px;display:block;margin-bottom:8px}
+#biz .listBiz{max-height:60dvh;overflow:auto}
+#biz progress{accent-color:#2362db;max-width:100%;height:10px}
+@media(max-width:700px){
+  #app>main.main{padding:14px 10px!important}
+  #app .page .top,#app .page .toolbar{flex-wrap:wrap;gap:8px}
+  #app .page .table{max-width:100%;overflow:auto;-webkit-overflow-scrolling:touch}
+  #app .page .card{min-width:0}
+  #app .page .input{max-width:100%;font-size:16px}
+  #app .page .btn,#biz button{min-height:42px}
+  #app #biz .top{padding-right:0}
+  #biz h1{font-size:22px}
+  #bizContent{padding:12px}
+  #bizTabs{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:thin;padding-bottom:6px}
+  #bizTabs button{white-space:nowrap}
+  #biz .calendarBiz{gap:3px;font-size:11px}
+  #biz .dayBiz{font-size:13px;min-height:47px}
+  #biz .lineBiz{flex-wrap:wrap}
+  #biz .toolsBiz>*{max-width:100%}
+  #app .page .top>*{min-width:0;max-width:100%;overflow-wrap:anywhere}
+}
+</style>
 </head>
 <body>
 <section id="login" class="login">
@@ -1243,6 +1285,7 @@ body.yan-dark{background:#071427!important;color:#e8f0ff!important;color-scheme:
       </div>
       <div class="menuGroup">
         <div class="menuLabel">Keuangan & Laporan</div>
+        <button data-page="biz" class="adminOnly">Pusat Bisnis</button>
         <button data-page="businessfinance" class="adminOnly">Keuangan Usaha</button>
         <button data-page="reports" class="adminOnly">Laporan</button>
       </div>
@@ -2418,6 +2461,17 @@ q('gymDayV1').addEventListener('change',render);q('gymReadyV1').addEventListener
       <div class="top"><div><h1>Profil Saya</h1><div class="muted">Informasi akun karyawan.</div></div></div>
       <div class="card"><div id="profileContent"></div></div>
     </section>
+<section class="page hidden" id="biz">
+  <div class="top"><h1>Pusat Bisnis</h1><button class="btn" id="bizRefresh">Muat ulang</button></div>
+  <div id="bizTabs">
+    <button data-view="calendar">Kalender</button>
+    <button data-view="profit">Kalkulator profit</button>
+    <button data-view="buyers">Peringkat pembeli</button>
+    <button data-view="activity">Riwayat aktivitas</button>
+    <button data-view="team">Status online</button>
+  </div>
+  <div id="bizContent" class="card"></div>
+</section>
     <section id="systemcare" class="page hidden">
       <div class="top">
         <div><h1>✦ System Care</h1><div class="muted">Perawatan ringan HomeOffice tanpa menyentuh data bisnis.</div></div>
@@ -2964,6 +3018,184 @@ function setupHomeLayout(userId,isBoss){
   draw();
 }
 
+const businessHub=(()=>{
+  const panel=$('#bizContent');
+  let view='calendar',version=0,day=ymd();
+  let presence,connected=false;
+  const online=new Set();
+  const name=id=>employees.find(person=>person.id===id)?.full_name||'Tidak tercatat';
+  const line=(title,detail,value='')=>'<div class="lineBiz"><div><b>'+esc(title)+'</b><small>'+esc(detail)+'</small></div><b>'+esc(value)+'</b></div>';
+  const empty='<p class="muted">Belum ada data.</p>';
+  function team(){
+    const people=employees.filter(person=>person.active);
+    panel.innerHTML='<h2>Status online</h2><small>Menunjukkan sesi HomeOffice yang tersambung. Pembaruan bisa tertunda setelah koneksi terputus.</small>'+
+      (connected?'':'<p role="status">Status tim belum tersedia. Periksa koneksi dan izin kanal privat Supabase.</p>')+
+      people.map(person=>line(person.full_name,person.job_title||person.role,!connected?'—':online.has(String(person.id))?'🟢 Online':'Offline')).join('');
+  }
+  function startPresence(){
+    if(presence)return;
+    const id=String(currentEmployee.id);
+    function sync(){
+      online.clear();
+      if(connected)Object.keys(presence.presenceState()).forEach(key=>online.add(key));
+      if(view==='team'&&currentEmployee.role==='admin'&&!$('#biz').classList.contains('hidden'))team();
+    }
+    presence=sb.channel('homeoffice-staff-v1',{config:{private:true,presence:{key:id}}});
+    presence.on('presence',{event:'sync'},sync).subscribe(async status=>{
+      connected=false;
+      if(status==='SUBSCRIBED'){
+        try{connected=await presence.track({active:true})==='ok'}catch{connected=false}
+      }
+      sync();
+    });
+    $('#logout').addEventListener('click',()=>{presence.untrack().catch(()=>{})},{once:true});
+  }
+  function profit(){
+    const fields=[['Harga jual per unit',0],['Modal per unit',0],['Jumlah unit',1],['Biaya platform (%)',0],['Biaya lain total',0]];
+    panel.innerHTML='<h2>Kalkulator profit</h2><div class="fieldsBiz">'+fields.map(([label,value],i)=>
+      '<label>'+label+'<input class="input" type="number" min="'+(i===2?1:0)+'" '+(i===3?'max="100" step="any"':'step="1"')+' value="'+value+'" required></label>').join('')+
+      '</div><div class="resultBiz" aria-live="polite"></div><small>Simulasi dalam rupiah. Biaya platform dihitung dari omzet.</small>';
+    const inputs=[...panel.querySelectorAll('input')];
+    function calculate(){
+      const output=panel.querySelector('.resultBiz');
+      if(inputs.some(input=>!input.validity.valid)){
+        output.textContent='Periksa nominal, jumlah unit dan persentase biaya (0–100).';
+        return;
+      }
+      const [price,cost,qty,rate,other]=inputs.map(input=>input.valueAsNumber);
+      const revenue=price*qty;
+      const fees=Math.round(revenue*rate/100);
+      const total=cost*qty+fees+other;
+      const net=revenue-total;
+      if(!Number.isSafeInteger(revenue)||!Number.isSafeInteger(total)){output.textContent='Nominal terlalu besar.';return}
+      output.innerHTML='Laba bersih<strong>'+rupiah(net)+'</strong>Margin '+(revenue?(100*net/revenue).toLocaleString('id-ID',{maximumFractionDigits:2})+'%':'—')+
+        '<br>Omzet '+rupiah(revenue)+' · Total biaya '+rupiah(total)+' · Biaya platform '+rupiah(fees);
+    }
+    inputs.forEach(input=>input.oninput=calculate);
+    calculate();
+  }
+  async function calendar(token){
+    const month=day.slice(0,7);
+    const [year,m]=month.split('-').map(Number);
+    const days=new Date(year,m,0).getDate();
+    const date=n=>month+'-'+String(n).padStart(2,'0');
+    const dates=new Map();
+    function add(key,title,desc){
+      if(!dates.has(key))dates.set(key,[]);
+      dates.get(key).push(line(title,desc));
+    }
+    add(date(28),'Akhir periode gaji','Periode berikutnya dimulai besok');
+    const results=await Promise.allSettled([
+      readDashboardPages(()=>sb.from('digital_inventory').select('id,product_name,expiry_date').gte('expiry_date',date(1)).lte('expiry_date',date(days)).order('id')),
+      readDashboardPages(()=>sb.from('leave_requests').select('id,employee_id,start_date,end_date,leave_type,status').eq('status','Disetujui').lte('start_date',date(days)).order('id'))
+    ]);
+    if(token!==version)return;
+    for(const item of results[0].value||[])add(item.expiry_date,'Masa aktif berakhir',item.product_name);
+    for(const leave of results[1].value||[]){
+      for(let i=1;i<=days;i++){
+        if(date(i)>=leave.start_date&&date(i)<=(leave.end_date||leave.start_date))add(date(i),leave.leave_type,name(leave.employee_id));
+      }
+    }
+    const warnings=results.flatMap((r,i)=>r.status==='rejected'?[i?'cuti':'masa aktif']:[]);
+    panel.innerHTML='<div class="toolsBiz"><input class="input" aria-label="Bulan kalender" type="month" min="2000-01" max="2100-12" value="'+month+'"><button class="btn">Hari ini</button></div>'+
+      (warnings.length?'<p>Gagal memuat '+warnings.join(', ')+'.</p>':'')+
+      '<div class="calendarBiz"></div><div id="bizEvents"></div>';
+    const grid=panel.querySelector('.calendarBiz');
+    grid.innerHTML=['Sen','Sel','Rab','Kam','Jum','Sab','Min'].map(s=>'<b>'+s+'</b>').join('');
+    function selectDay(key){
+      day=key;
+      for(const button of grid.querySelectorAll('button'))button.setAttribute('aria-pressed',String(button.dataset.date===day));
+      $('#bizEvents').innerHTML='<h2>'+new Date(day+'T12:00:00').toLocaleDateString('id-ID',{dateStyle:'long'})+'</h2>'+(dates.get(day)?.join('')||'<small>Tidak ada agenda tercatat.</small>');
+    }
+    for(let i=1;i<=days;i++){
+      const key=date(i),button=document.createElement('button');
+      button.className='dayBiz'+(dates.has(key)?' hasBiz':'');
+      if(i===1)button.style.gridColumnStart=new Date(year,m-1,1).getDay()||7;
+      button.dataset.date=key;
+      button.innerHTML=i+(dates.has(key)?'<i>● '+dates.get(key).length+'</i>':'');
+      button.onclick=()=>selectDay(key);
+      grid.append(button);
+    }
+    selectDay(day);
+    panel.querySelector('input').onchange=e=>{if(e.target.value&&e.target.validity.valid){day=e.target.value+'-01';open()}};
+    panel.querySelector('button').onclick=()=>{day=ymd();open()};
+  }
+  async function activity(token){
+    const sources=[
+      ['Penjualan','sales_transactions','uploaded_by','product_name'],
+      ['Perubahan stok','stock_history','changed_by','change_amount'],
+      ['Pembayaran gaji','payroll_daily_payments','paid_by','payment_date'],
+      ['Pengajuan','leave_requests','employee_id','leave_type'],
+      ['Data akun','account_vault_audit','actor_employee_id','action']
+    ];
+    const results=await Promise.allSettled(sources.map(async ([title,table,actor,detail])=>{
+      const {data,error}=await sb.from(table).select('created_at,'+actor+','+detail).order('created_at',{ascending:false}).limit(50);
+      if(error)throw error;
+      return data.map(row=>({title,actor:name(row[actor]),detail:row[detail]??"—",time:row.created_at}));
+    }));
+    if(token!==version)return;
+    const failed=results.flatMap((result,i)=>result.status==='rejected'?[sources[i][0]]:[]);
+    const events=results.flatMap(result=>result.value||[]).sort((a,b)=>Date.parse(b.time)-Date.parse(a.time));
+    panel.innerHTML='<h2>Riwayat aktivitas</h2><small>Maksimal 50 catatan terbaru per kategori · WIB</small>'+
+      (failed.length?'<p>Gagal memuat '+failed.join(', ')+'.</p>':'')+
+      '<select class="input" aria-label="Kategori aktivitas"><option value="">Semua aktivitas</option>'+sources.map(([title])=>'<option>'+title+'</option>').join('')+'</select><div class="listBiz"></div>';
+    const select=panel.querySelector('select');
+    function draw(){
+      panel.querySelector('.listBiz').innerHTML=events.filter(item=>!select.value||item.title===select.value).map(item=>
+        line(item.title+' · '+item.actor,item.detail,new Date(item.time).toLocaleString('id-ID',{timeZone:'Asia/Jakarta',dateStyle:'medium',timeStyle:'short'}))).join('')||empty;
+    }
+    select.onchange=draw;
+    draw();
+  }
+  async function buyers(token){
+    const rows=await readDashboardPages(()=>sb.from('sales_transactions').select('id,customer_name,amount').gt('amount',0).order('id'));
+    if(token!==version)return;
+    const customers=new Map();
+    const seen=new Set();
+    for(const row of rows){
+      const label=String(row.customer_name||'').trim().replace(/\s+/g,' ');
+      if(!label||/^(?:-|buyer|guest|umum|unknown|anonim|n\/a)$/i.test(label)||seen.has(row.id))continue;
+      seen.add(row.id);
+      const key=label.toLowerCase();
+      if(!customers.has(key))customers.set(key,{label,count:0});
+      customers.get(key).count++;
+    }
+    const ranking=[...customers.values()].sort((a,b)=>b.count-a.count||a.label.localeCompare(b.label,'id'));
+    panel.innerHTML='<h2>Peringkat pembeli</h2><small>Sepanjang riwayat penjualan · 1 baris penjualan bernilai positif dihitung 1 kali. Nama Customer yang sama digabung. Verifikasi identitas dan pesanan sebelum menyerahkan hadiah.</small>'+
+      '<div class="toolsBiz"><input class="input" type="search" placeholder="Cari pembeli" aria-label="Cari pembeli"><label><input type="checkbox"> 100 kali atau lebih</label></div><div class="listBiz"></div>';
+    const [search,eligible]=panel.querySelectorAll('input');
+    function draw(){
+      const term=search.value.trim().toLowerCase();
+      const list=panel.querySelector('.listBiz');
+      list.innerHTML=ranking.map(({label,count},i)=>{
+        if(!label.toLowerCase().includes(term)||(eligible.checked&&count<100))return '';
+        return '<div class="lineBiz"><div><b>#'+(i+1)+'　'+esc(label)+'</b><small>'+count+' pembelian</small><progress value="'+Math.min(count,100)+'" max="100"></progress></div>'+
+          (count>=100?'<b class="goodBiz">🎁 Cek hadiah</b>':'<small>'+(100-count)+' lagi</small>')+'</div>';
+      }).join('')||empty;
+    }
+    search.oninput=draw;
+    eligible.onchange=draw;
+    draw();
+  }
+  const pages={calendar,profit,buyers,activity,team};
+  async function open(next=view){
+    if(currentEmployee?.role!=='admin')return;
+    view=next;
+    const token=++version;
+    for(const tab of $$('#bizTabs button'))tab.setAttribute('aria-pressed',String(tab.dataset.view===view));
+    $('#bizRefresh').hidden=view==='profit';
+    panel.textContent='Memuat data…';
+    try{await pages[view](token)}
+    catch(error){
+      console.error('Pusat Bisnis',error);
+      if(token===version)panel.textContent='Data gagal dimuat. Tekan Muat ulang untuk mencoba lagi.';
+    }
+  }
+  for(const tab of $$('#bizTabs button'))tab.onclick=()=>open(tab.dataset.view);
+  $('#bizRefresh').onclick=()=>open();
+  return {open,startPresence};
+})();
+
 async function boot(user){
   currentAuth=user;
   const {data:emp,error}=await sb.from('employees')
@@ -3032,6 +3264,7 @@ async function boot(user){
   await run('Notifikasi dashboard',renderBossNotifications);
   await run('Realtime penjualan',setupSalesRealtime);
   await run('Realtime dashboard',setupFullRealtime);
+  await run('Status online',businessHub.startPresence);
   if(failures.length){
     const n=document.createElement('div');n.className='notice';n.setAttribute('role','status');
     n.textContent='Sebagian data belum berhasil dimuat: '+failures.join(', ')+'. ';
@@ -3041,7 +3274,7 @@ async function boot(user){
 }
 
 function go(id){
-  if((id==='employees'||id==='recap'||id==='settings'||id==='reports'||id==='payroll'||id==='sellercenter'||id==='businessfinance'||id==='health'||id==='bossmode'||id==='accountvault')&&currentEmployee.role!=='admin')id='dashboard';
+  if((id==='biz'||id==='employees'||id==='recap'||id==='settings'||id==='reports'||id==='payroll'||id==='sellercenter'||id==='businessfinance'||id==='health'||id==='bossmode'||id==='accountvault')&&currentEmployee.role!=='admin')id='dashboard';
   if(id==='profile'&&currentEmployee.role==='admin')id='dashboard';
 
   document.querySelectorAll('.page').forEach(x=>x.classList.toggle('hidden',x.id!==id));
@@ -3054,6 +3287,7 @@ function go(id){
     document.querySelector('#v36NotifPanel')?.classList.remove('open');
   }
 
+  if(id==='biz')businessHub.open();
   if(id==='profile')renderProfile();
   if(id==='myNotes73')window.notes73Open?.();
   if(id==='businessfinance')loadBusinessFinance();
