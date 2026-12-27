@@ -19,8 +19,6 @@ main[data-main-data-pending] > :is(#attendance,#recap,#reports,#payroll){display
   #app .side nav.nav{display:block!important;flex:1 1 auto!important;min-height:0!important;overflow:auto!important;overflow-x:hidden!important;scroll-snap-type:none!important;overscroll-behavior:contain;scrollbar-width:thin;padding:4px 0!important}
   #app .side nav.nav button{width:100%!important;min-height:44px!important;margin:2px 0!important;padding:9px!important;text-align:left!important;white-space:nowrap!important;font-size:14px!important}
   #app .side nav.nav button.hidden{display:none!important}
-  #app .side:not(.expanded) nav.nav button[data-symbol]{font-size:0!important;text-align:center!important;padding:0!important}
-  #app .side:not(.expanded) button[data-symbol]::before{content:attr(data-symbol);font-size:19px;line-height:1}
   #app .side .user{position:static!important;max-height:32dvh;overflow:auto;overflow-wrap:anywhere;flex:none!important;background:transparent!important}
 }
 @media screen and (max-width:560px){
@@ -46,16 +44,9 @@ document.addEventListener('DOMContentLoaded',()=>{
     toggle.setAttribute('aria-label',open?'Ciutkan menu':'Buka menu HomeOffice');
     toggle.setAttribute('aria-expanded',String(open));
   }
-  function icons(){
-    for(const b of nav.querySelectorAll('button')){
-      const words=b.textContent.trim().split(/\s+/);
-      if(!words.length || !words[0]) continue;
-      b.dataset.symbol=words[0].length<=3 && words.length>1?words[0]:Array.from(words[0])[0];
-      b.title=words.join(' ');
-    }
+  for(const button of nav.querySelectorAll('button')){
+    button.title=button.textContent.trim();
   }
-  icons();
-  new MutationObserver(icons).observe(nav,{childList:true,subtree:true,characterData:true});
   show(false);
   toggle.onclick=()=>show(!side.classList.contains('expanded'));
   side.addEventListener('click',e=>{if(e.target.closest('nav button,#logout')) show(false)});
@@ -1089,6 +1080,49 @@ body.yan-dark{background:#071427!important;color:#e8f0ff!important;color-scheme:
   #dashboard.boss-overview .live70-summary > div { min-width:0; max-width:100% }
 }
 </style>
+<style id="homeoffice-sidebar">
+#app > aside.side {font-family:"Segoe UI",system-ui,sans-serif}
+@media(min-width:851px){
+  #app > aside.side {padding:0 12px 12px!important}
+  #app .side .brand {padding:17px 10px;border-bottom:1px solid #e4ebf440;margin:0 0 10px!important;font-size:20px;font-weight:700;letter-spacing:-.5px}
+}
+#app .side .brand,#app .side nav.nav button:not(.hidden) {display:flex!important;align-items:center;gap:10px}
+#app .side .menuGroup:not(:has(button:not(.hidden))) {display:none}
+#app .side .menuLabel {font:700 10px/14px "Segoe UI",sans-serif;text-transform:uppercase;letter-spacing:1px;color:#708098;margin:14px 10px 4px}
+#app .side nav.nav button.hidden {display:none!important}
+#app .side nav.nav button {font:400 14px/1.25 "Segoe UI",sans-serif!important;min-height:33px!important;padding:7px 10px!important;margin:0!important;border-radius:8px;white-space:normal!important}
+#app .side nav.nav button.active {font-weight:600!important}
+#app .side .brand::before,#app .side nav.nav button::before {content:"";flex:0 0 17px;height:17px;background:currentColor;mask:var(--menu-icon) center/contain no-repeat}
+#app .side .brand, #app .side [data-page="dashboard"] {--menu-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 10 12 3 21 10V21H15V14H9V21H3Z'/%3E%3C/svg%3E")}
+#app .side [data-page="routine"] {--menu-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 6l2 2 4-5M13 6h8M4 16l2 2 4-5M13 16h8'/%3E%3C/svg%3E")}
+#app .side [data-page="attendance"] {--menu-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 6v6l4 2'/%3E%3C/svg%3E")}
+#app .side [data-page="employees"] {--menu-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M15 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M3 21a8 7 0 0 1 16 0M18 5q6 3 0 6M20 15q3 2 3 5'/%3E%3C/svg%3E")}
+#app .side [data-page="recap"] {--menu-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 5h18v16H3zM7 3v4m10-4v4M3 10h18M8 15l3 3 5-5'/%3E%3C/svg%3E")}
+#app .side [data-page="payroll"] {--menu-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 5h20v14H2zM2 10h20M6 15h4'/%3E%3C/svg%3E")}
+#app .side [data-page="sellercenter"] {--menu-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 3h3l3 13h11l3-9H6M9 20h1m7 0h1'/%3E%3C/svg%3E")}
+#app .side [data-page="digitalstock"] {--menu-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 7l9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5M12 12v10M8 4l9 5'/%3E%3C/svg%3E")}
+#app .side [data-page="salesrecap"] {--menu-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 3v18h18M7 15l5-6 4 3 5-7'/%3E%3C/svg%3E")}
+#app .side [data-page="businessfinance"] {--menu-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 8V5H3v15h18V8H3M21 12h-6v4h6'/%3E%3C/svg%3E")}
+#app .side [data-page="reports"] {--menu-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 3h16v18H4zM8 16v-3m4 3V8m4 8v-6'/%3E%3C/svg%3E")}
+#app .side [data-page="bossmode"] {--menu-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 6l5 5 4-8 4 8 5-5-2 12H5zM6 21h12'/%3E%3C/svg%3E")}
+#app .side [data-page="health"] {--menu-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 21 4 13C-3 5 6 0 12 7 18 0 27 5 20 13Z'/%3E%3C/svg%3E")}
+#app .side [data-page="myNotes73"] {--menu-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 5H4v16h16V11M10 15l1-4 9-9 3 3-9 9z'/%3E%3C/svg%3E")}
+#app .side [data-page="profile"] {--menu-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M16 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21a8 7 0 0 1 16 0'/%3E%3C/svg%3E")}
+#app .side [data-page="accountvault"] {--menu-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 10h16v11H4zM7 10V7a5 5 0 0 1 10 0v3M12 14v3'/%3E%3C/svg%3E")}
+#app .side [data-page="settings"] {--menu-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 6h5m4 0h9M8 4h4v4H8zM3 17h10m4 0h4M13 15h4v4h-4z'/%3E%3C/svg%3E")}
+#app .side [data-page="systemcare"] {--menu-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 2l9 4v6q0 6-9 10-9-4-9-10V6zM8 12l3 3 5-6'/%3E%3C/svg%3E")}
+#app .side .user {display:grid;grid-template-columns:32px minmax(0,1fr) auto;gap:2px 7px;align-items:center;padding:12px 0 0!important;background:transparent!important}
+#app .side .user::before {content:attr(data-initial);grid-row:1/3;border-radius:50%;background:#edf3ff;color:#215bed;text-align:center;font:bold 14px/32px "Segoe UI";text-transform:uppercase}
+#app #sideName,#app #sideRole {font-size:13px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+#app #sideRole {font-size:11px}
+#app #roleBadge {display:none!important}
+#app #logout {grid-column:3;grid-row:1/3;width:auto!important;margin:0!important;padding:7px;font-size:12px}
+@media(max-width:850px){
+  #app .side:not(.expanded) .menuLabel {display:none}
+  #app .side:not(.expanded) nav.nav button {font-size:0!important;gap:0;padding:0!important;justify-content:center}
+  #app .side nav.nav button {min-height:44px!important}
+}
+</style>
 </head>
 <body>
 <section id="login" class="login">
@@ -1109,26 +1143,43 @@ body.yan-dark{background:#071427!important;color:#e8f0ff!important;color-scheme:
     <div id="bossNotifyList" class="notify-list"></div>
   </div>
   <aside class="side">
-    <div class="brand">🏠 HomeOffice</div>
-    <nav class="nav">
-      <button data-page="dashboard" class="active">⌂ Dashboard</button>
-      <button data-page="attendance">◷ Absensi</button>
-      <button data-page="employees" class="adminOnly">♙ Karyawan</button>
-      <button data-page="recap" class="adminOnly">▦ Rekap Absensi</button>
-      <button data-page="settings" class="adminOnly">⚙ Pengaturan Kantor</button>
-      <button data-page="reports" class="adminOnly">▤ Laporan</button>
-      <button data-page="payroll" class="adminOnly">💰 Penggajian</button>
-      <button data-page="sellercenter" class="adminOnly">🛒 Seller Center</button>
-      <button data-page="digitalstock" id="digitalStockNav">⬡ Produk Saya</button>
-      <button data-page="accountvault" class="adminOnly">🔐 Data Akun</button>
-<button data-page="salesrecap" id="salesRecapNav" class="salesOnly hidden">▤ Rekap Penjualan</button>
-      <button data-page="businessfinance" class="adminOnly">💰 Keuangan Usaha</button>
-      <button data-page="bossmode" class="adminOnly">👑 BOS MODE</button>
-      <button data-page="health" class="adminOnly">❤️ Kesehatan Saya</button>
-      <button data-page="myNotes73">✎ My Notes</button>
-      <button data-page="routine" id="routineNav">☑ Job Harian</button>
-      <button data-page="profile" class="employeeOnly">☺ Profil Saya</button>
-      <button data-page="systemcare">✦ System Care</button>
+    <div class="brand">HomeOffice</div>
+    <nav class="nav" aria-label="Menu utama">
+      <div class="menuGroup">
+        <button data-page="dashboard" class="active">Dashboard</button>
+      </div>
+      <div class="menuGroup">
+        <div class="menuLabel">Tim & Absensi</div>
+        <button data-page="routine" id="routineNav">Job Harian</button>
+        <button data-page="attendance">Absensi</button>
+        <button data-page="employees" class="adminOnly">Karyawan</button>
+        <button data-page="recap" class="adminOnly">Rekap Absensi</button>
+        <button data-page="payroll" class="adminOnly">Penggajian</button>
+      </div>
+      <div class="menuGroup">
+        <div class="menuLabel">Penjualan & Stok</div>
+        <button data-page="sellercenter" class="adminOnly">Seller Center</button>
+        <button data-page="digitalstock" id="digitalStockNav">Produk Saya</button>
+        <button data-page="salesrecap" id="salesRecapNav" class="salesOnly hidden">Rekap Penjualan</button>
+      </div>
+      <div class="menuGroup">
+        <div class="menuLabel">Keuangan & Laporan</div>
+        <button data-page="businessfinance" class="adminOnly">Keuangan Usaha</button>
+        <button data-page="reports" class="adminOnly">Laporan</button>
+      </div>
+      <div class="menuGroup">
+        <div class="menuLabel">Pribadi</div>
+        <button data-page="bossmode" class="adminOnly">Bos Mode</button>
+        <button data-page="health" class="adminOnly">Kesehatan Saya</button>
+        <button data-page="myNotes73">My Notes</button>
+        <button data-page="profile" class="employeeOnly">Profil Saya</button>
+      </div>
+      <div class="menuGroup">
+        <div class="menuLabel">Sistem</div>
+        <button data-page="accountvault" class="adminOnly">Data Akun</button>
+        <button data-page="settings" class="adminOnly">Pengaturan Kantor</button>
+        <button data-page="systemcare">System Care</button>
+      </div>
     </nav>
     <div class="user">
       <b id="sideName"></b>
@@ -2718,6 +2769,7 @@ async function boot(user){
     attendanceCards.before($('#liveSales70'),$('#monthlyGoalCard'));
   }
   $('#sideName').textContent=emp.full_name;
+  $('.side .user').dataset.initial=Array.from((emp.full_name||'A').trim())[0]||'A';
   $('#sideRole').textContent=emp.role==='admin'?'Bos / Administrator':emp.job_title||'Karyawan';
   $('#roleBadge').textContent=emp.role==='admin'?'AKSES BOS':'AKSES KARYAWAN';
   $('#welcome').textContent=emp.role==='admin'?'Selamat datang, Bos.':'Selamat bekerja, '+emp.full_name+'.';
@@ -2734,10 +2786,11 @@ async function boot(user){
   /* v42.19: legacy Stok Produk menu retired; stock is managed from Seller Center */
   $('#stockTitle').textContent=emp.role==='admin'?'Stok Produk YANSTORE':'Stok Hari Ini';
   $('#stockSubtitle').textContent=emp.role==='admin'?'Kelola stok produk premium.':'Lihat stok produk premium terbaru secara realtime.';
-  $('#routineNav').textContent=emp.role==='admin'?'☑ Job Harian Karyawan':'☑ Job Harian Saya';
+  $('#routineNav').textContent=emp.role==='admin'?'Job Harian':'Job Harian Saya';
   $('#routineTitle').textContent=emp.role==='admin'?'Job Harian Karyawan':'Job Harian Saya';
   $('#routineSubtitle').textContent=emp.role==='admin'?'Atur pekerjaan rutin yang otomatis muncul setiap hari.':'Checklist pekerjaan rutin kamu hari ini.';
-  $('#digitalStockNav').textContent=emp.role==='admin'?'⬡ Produk Saya':'⬡ Ambil Stok Buyer';
+  $('#digitalStockNav').textContent=emp.role==='admin'?'Produk Saya':'Ambil Stok Buyer';
+  $$('.side nav button').forEach(button=>button.title=button.textContent.trim());
   $('#digitalStockTitle').textContent=emp.role==='admin'?'Produk Saya':'Ambil Stok untuk Buyer';
   $('#digitalStockSubtitle').textContent=emp.role==='admin'?'Kelola item digital satu-per-satu.':'Ambil satu item untuk buyer, lalu tandai setelah dikirim.';
   $$('.adminOnly').forEach(x=>x.classList.toggle('hidden',emp.role!=='admin'));
