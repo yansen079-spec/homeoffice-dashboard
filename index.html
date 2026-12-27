@@ -1150,7 +1150,7 @@ body.yan-dark{background:#071427!important;color:#e8f0ff!important;color-scheme:
 #desktopMenu{display:none}
 @media screen and (min-width:851px){
   #app .side .brand{padding-right:38px;font-size:17px}
-  #app #desktopMenu{display:block;position:absolute;top:12px;right:9px;width:32px;height:32px;border:1px solid #94a3b855;border-radius:9px;background:transparent;color:inherit;font-size:21px;cursor:pointer}
+  #app #desktopMenu{display:block;position:absolute;z-index:8;top:12px;right:9px;width:32px;height:32px;border:1px solid #94a3b855;border-radius:9px;background:transparent;color:inherit;font-size:21px;cursor:pointer}
   #app.slimMenu{grid-template-columns:64px minmax(0,1fr)!important}
   #app.slimMenu>aside.side{width:64px!important;padding:56px 6px 10px!important}
   #app.slimMenu #desktopMenu{right:15px}
@@ -1177,6 +1177,22 @@ body.yan-dark{background:#071427!important;color:#e8f0ff!important;color-scheme:
   #widgetGrid .widget.pair{grid-column:auto}
   #dashboard #widgetGrid .pair .dash43-kpis,#dashboard #widgetGrid .pair .dash43-warehouse-grid,#dashboard #widgetGrid .pair .sales-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
   #widgetGrid .pair .dash43-section-head{flex-wrap:wrap}
+  #widgetGrid .pair #salesDashboardBlock:not(.hidden){
+    display:flex;flex-direction:column;min-height:0;flex:1;box-sizing:border-box;
+  }
+  #widgetGrid .pair:has(#salesDashboardBlock){display:flex;flex-direction:column}
+  #widgetGrid .pair[hidden]:has(#salesDashboardBlock){display:none!important}
+  #widgetGrid .pair #salesDashboardBlock .sales-kpi{padding:9px 11px}
+  #widgetGrid .pair #salesDashboardBlock .sales-kpi b{font-size:18px;margin-top:2px;overflow-wrap:anywhere}
+  #widgetGrid .pair #dashSalesRecent{flex:1 1 0;min-height:112px;overflow-y:auto;scrollbar-width:thin;gap:0;align-content:start;padding-right:6px}
+  #widgetGrid .pair #dashSalesRecent .sales-row{padding:8px 0;font-size:14px}
+  #widgetGrid .pair #dashSalesRecent .sales-row>div:first-child{min-width:0;overflow-wrap:anywhere}
+  #widgetGrid .pair #dashSalesRecent .sales-row>div:last-child{flex-shrink:0}
+  #widgetGrid .pair #salesDashboardBlock .dash43-section-head p{display:none}
+  #widgetGrid .pair #salesDashboardBlock .dash43-section-head{align-items:center;margin-bottom:10px}
+}
+@media(min-width:1500px){
+  #dashboard #widgetGrid .pair #salesDashboardBlock .sales-kpis{grid-template-columns:1fr 1.45fr 1.2fr 1fr}
 }
 </style>
 </head>
@@ -1376,7 +1392,7 @@ body.yan-dark{background:#071427!important;color:#e8f0ff!important;color-scheme:
           <div class="sales-kpi"><span class="muted">Produk Terjual</span><b id="dashSalesProducts">0</b></div>
           <div class="sales-kpi"><span class="muted">Buyer</span><b id="dashSalesBuyers">0</b></div>
         </div>
-        <div class="sales-list" id="dashSalesRecent"></div>
+        <div class="sales-list" id="dashSalesRecent" tabindex="0" role="region" aria-label="Transaksi terbaru"></div>
       </div>
 
       <div id="bossDashboardExtra" class="adminOnly dash43-bottom-grid">
