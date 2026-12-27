@@ -3150,29 +3150,57 @@ const businessHub=(()=>{
   async function buyers(token){
     const rows=await readDashboardPages(()=>sb.from('sales_transactions').select('id,customer_name,amount').gt('amount',0).order('id'));
     if(token!==version)return;
+    let rewards=null;
+    try{
+      const history=await readDashboardPages(()=>sb.from('homeoffice_buyer_rewards').select('customer_id,given_at').order('customer_id'));
+      rewards=new Map(history.map(row=>[row.customer_id,row.given_at]));
+    }catch(error){console.warn('Riwayat hadiah tidak tersedia',error)}
+    if(token!==version)return;
     const customers=new Map();
     const seen=new Set();
     for(const row of rows){
-      const label=String(row.customer_name||'').trim().replace(/\s+/g,' ');
-      if(!label||/^(?:-|buyer|guest|umum|unknown|anonim|n\/a)$/i.test(label)||seen.has(row.id))continue;
+      const id=String(row.customer_name??'').trim();
+      if(!id||id==='-'||seen.has(row.id))continue;
       seen.add(row.id);
-      const key=label.toLowerCase();
-      if(!customers.has(key))customers.set(key,{label,count:0});
-      customers.get(key).count++;
+      customers.set(id,(customers.get(id)||0)+1);
     }
-    const ranking=[...customers.values()].sort((a,b)=>b.count-a.count||a.label.localeCompare(b.label,'id'));
-    panel.innerHTML='<h2>Peringkat pembeli</h2><small>Sepanjang riwayat penjualan · 1 baris penjualan bernilai positif dihitung 1 kali. Nama Customer yang sama digabung. Verifikasi identitas dan pesanan sebelum menyerahkan hadiah.</small>'+
-      '<div class="toolsBiz"><input class="input" type="search" placeholder="Cari pembeli" aria-label="Cari pembeli"><label><input type="checkbox"> 100 kali atau lebih</label></div><div class="listBiz"></div>';
+    const ranking=[...customers].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0],'id'));
+    panel.innerHTML='<h2>Peringkat pembeli</h2><small>ID dari kolom Customer · 1 baris penjualan positif = 1 pembelian. Hadiah diserahkan manual sekali seumur akun pada 100 pembelian.</small>'+
+      (rewards?'':'<p role="status">Riwayat hadiah belum tersedia. Periksa riwayat sebelum menyerahkan hadiah. Pencatatan dinonaktifkan.</p>')+
+      '<div class="toolsBiz"><input class="input" type="search" placeholder="Cari ID pelanggan" aria-label="Cari ID pelanggan"><label><input type="checkbox"> 100 kali atau lebih</label></div><div class="listBiz"></div>';
     const [search,eligible]=panel.querySelectorAll('input');
+    const busy=new Set();
     function draw(){
       const term=search.value.trim().toLowerCase();
       const list=panel.querySelector('.listBiz');
-      list.innerHTML=ranking.map(({label,count},i)=>{
-        if(!label.toLowerCase().includes(term)||(eligible.checked&&count<100))return '';
-        return '<div class="lineBiz"><div><b>#'+(i+1)+'　'+esc(label)+'</b><small>'+count+' pembelian</small><progress value="'+Math.min(count,100)+'" max="100"></progress></div>'+
-          (count>=100?'<b class="goodBiz">🎁 Cek hadiah</b>':'<small>'+(100-count)+' lagi</small>')+'</div>';
+      list.innerHTML=ranking.map(([id,count],i)=>{
+        if(!id.toLowerCase().includes(term)||(eligible.checked&&count<100))return '';
+        let status='<small>'+(100-count)+' lagi</small>';
+        if(count>=100)status='<b class="goodBiz">🎁 Cek hadiah</b>';
+        if(rewards?.has(id))status='<b class="goodBiz">Sudah diberikan · '+new Date(rewards.get(id)).toLocaleDateString('id-ID')+'</b>';
+        else if(count>=100&&rewards)status='<button class="btn primary" data-rank="'+i+'" '+(busy.has(id)?'disabled':'')+'>🎁 Catat penyerahan</button>';
+        return '<div class="lineBiz"><div><b>#'+(i+1)+'　'+esc(id)+'</b><small>'+count+' pembelian</small><progress value="'+Math.min(count,100)+'" max="100"></progress></div>'+status+'</div>';
       }).join('')||empty;
     }
+    panel.querySelector('.listBiz').onclick=async event=>{
+      const button=event.target.closest('button[data-rank]');
+      if(!button||token!==version)return;
+      const [id]=ranking[Number(button.dataset.rank)];
+      if(busy.has(id)||!confirm('Hadiah sudah diserahkan ke ID '+id+'? Catatan ini hanya bisa dibuat sekali.'))return;
+      busy.add(id);
+      button.disabled=true;
+      try{
+        const {error}=await sb.from('homeoffice_buyer_rewards').insert({customer_id:id});
+        if(error&&error.code!=='23505')throw error;
+        if(error)alert('Hadiah ID ini sudah pernah dicatat.');
+        if(token===version)open();
+      }catch(error){
+        alert('Penyerahan belum terkonfirmasi. Muat ulang riwayat sebelum mencoba lagi.');
+      }finally{
+        busy.delete(id);
+        button.disabled=false;
+      }
+    };
     search.oninput=draw;
     eligible.onchange=draw;
     draw();
