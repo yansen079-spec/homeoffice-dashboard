@@ -1123,6 +1123,29 @@ body.yan-dark{background:#071427!important;color:#e8f0ff!important;color-scheme:
   #app .side nav.nav button {min-height:44px!important}
 }
 </style>
+<style>
+#bossNotifyPanel:not(.hidden){display:flex;flex-direction:column;max-height:min(72dvh,calc(100dvh - 108px))!important;font:14px "Segoe UI",sans-serif;color:#152641;--line:#e7edf5;--sub:#64748b;--action:#215bdc;--hover:#f6f9ff}
+.yan-dark #bossNotifyPanel:not(.hidden){color:#edf3ff;--line:#33455e;--sub:#b2c3db;--action:#91bbff;--hover:#192d49}
+#bossNotifyPanel button:not(#v364SoundBtn){border:0;background:transparent;color:var(--action);cursor:pointer;font:600 13px "Segoe UI",sans-serif;padding:13px}
+#bossNotifyPanel button[hidden]{display:none!important}
+#bossNotifyPanel .alertsHeader{display:flex;align-items:center;gap:8px;padding:14px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+#alertsTitle{font-size:17px;flex:1}
+#alertsCount{font-weight:600;color:var(--action);font-size:12px}
+#bossNotifyPanel #closeBossNotify{font-size:22px;padding:0 4px;order:2;color:var(--sub)}
+#bossNotifyPanel #alertsBack{text-align:left}
+#bossNotifyPanel #bossNotifyList{padding:0;min-height:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+#bossNotifyPanel #markAllBossNotify{border-top:1px solid var(--line)}
+#bossNotifyPanel #bossNotifyList .alertGroup,.alertDetail{display:flex;align-items:center;gap:12px;width:100%;border-bottom:1px solid var(--line);padding:14px 16px;text-align:left;font-size:14px;color:inherit}
+#bossNotifyPanel #bossNotifyList .alertGroup:hover,#bossNotifyPanel button:not(#v364SoundBtn):hover{background:var(--hover)}
+#bossNotifyList .alertCopy{flex:1;min-width:0;overflow-wrap:anywhere}
+#bossNotifyList small{display:block;color:var(--sub);font-size:12px;font-weight:400;margin-top:4px}
+#bossNotifyList .alertGroup i,#bossNotifyList .alertGroup strong{color:var(--ink);background:var(--tint);border-radius:9px;text-align:center;font-style:normal}
+#bossNotifyList .alertGroup i{width:35px;line-height:35px;font-size:18px}
+#bossNotifyList .alertGroup strong{padding:4px 9px;font-size:13px}
+#bossNotifyList .alertGroup::after{content:"›";color:var(--sub);font-size:20px}
+#bossNotifyPanel .alertDetail button{background:#edf3ff;color:#215bdc;padding:8px;border-radius:8px}
+#bossNotifyPanel .alertDetail .readOne{background:transparent;color:var(--sub);padding:7px 0 0;font-size:12px}
+</style>
 </head>
 <body>
 <section id="login" class="login">
@@ -1138,9 +1161,15 @@ body.yan-dark{background:#071427!important;color:#e8f0ff!important;color-scheme:
 
 <div id="app" class="app hidden">
   <button id="bossBell" class="boss-bell adminOnly hidden" title="Pusat Notifikasi Bos">🔔<span id="bossBellBadge" class="boss-badge hidden">0</span></button>
-  <div id="bossNotifyPanel" class="notify-panel hidden adminOnly">
-    <div class="notify-head"><div><b>🔔 Pusat Notifikasi Bos</b><div class="muted" style="font-size:12px">Hal yang perlu perhatian hari ini</div></div><div class="notify-head-actions"><button class="btn" id="markAllBossNotify">Baca Semua</button><button class="btn" id="closeBossNotify">Tutup</button></div></div>
+  <div id="bossNotifyPanel" class="notify-panel hidden" role="region" aria-label="Pusat Notifikasi">
+    <div class="alertsHeader">
+      <b id="alertsTitle">Pusat Notifikasi</b>
+      <span id="alertsCount" aria-live="polite"></span>
+      <button id="closeBossNotify" aria-label="Tutup notifikasi">×</button>
+    </div>
+    <button id="alertsBack" hidden>← Semua notifikasi</button>
     <div id="bossNotifyList" class="notify-list"></div>
+    <button id="markAllBossNotify">Tandai semua dibaca</button>
   </div>
   <aside class="side">
     <div class="brand">HomeOffice</div>
@@ -2964,19 +2993,85 @@ async function persistBossNotificationReadsV52(keys){
     console.error('save boss notification reads',e);
   }
 }
-async function markBossNotificationRead(key){
-  if(!key)return;
-  bossNotificationReadKeys.add(key);
-  const local=bossNotifLocalReadSet();local.add(key);saveBossNotifLocalReadSet(local);
-  renderBossNotifications();
-  await persistBossNotificationReadsV52([key]);
+let selectedAlertGroup=null;
+const alertGroups=[
+  ['Stok habis','□','#bd2947','#ffedf0',['dout','stockout']],
+  ['Stok menipis','△','#995900','#fff3d8',['dlow','stocklow']],
+  ['Absensi','◷','#7743bd','#f3ebff',['absent','late','checkout']],
+  ['Pengajuan menunggu','▤','#235bbd','#eaf2ff',['leave']],
+  ['Transaksi baru','✓','#007359','#e2f8ef',['money']],
+  ['Ringkasan omzet','↗','#007359','#e2f8ef',['sales']],
+  ['Masa aktif akun','◴','#995900','#fff3d8',['exp']],
+  ['Seller Center','◇','#235bbd','#eaf2ff',['wd','paid']],
+  ['Lainnya','•','#435476','#eef2fa',[]]
+];
+function alertGroupFor(note){
+  const prefix=note.key.split(':')[0];
+  return alertGroups.find(group=>group[4].includes(prefix))||alertGroups.at(-1);
 }
-async function markAllBossNotificationsRead(){
-  const keys=bossNotifications.map(n=>n.key);
-  keys.forEach(k=>bossNotificationReadKeys.add(k));
-  const local=bossNotifLocalReadSet();keys.forEach(k=>local.add(k));saveBossNotifLocalReadSet(local);
+async function saveAlertReads(keys){
+  if(!keys.length)return;
+  const local=bossNotifLocalReadSet();
+  for(const key of keys){
+    bossNotificationReadKeys.add(key);
+    local.add(key);
+  }
+  saveBossNotifLocalReadSet(local);
   renderBossNotifications();
   await persistBossNotificationReadsV52(keys);
+}
+function markBossNotificationRead(key){
+  return saveAlertReads(key?[key]:[]);
+}
+function markAllBossNotificationsRead(){
+  const read=bossNotifReadSet();
+  return saveAlertReads(bossNotifications.filter(n=>!read.has(n.key)).map(n=>n.key));
+}
+function displayAlertGroups(unread){
+  const list=$('#bossNotifyList');
+  const groups=new Map(alertGroups.map(group=>[group,[]]));
+  unread.forEach(note=>groups.get(alertGroupFor(note)).push(note));
+  if(!groups.get(selectedAlertGroup)?.length)selectedAlertGroup=null;
+  const visible=selectedAlertGroup?groups.get(selectedAlertGroup):unread;
+  $('#alertsTitle').textContent=selectedAlertGroup?.[0]||'Pusat Notifikasi';
+  $('#alertsCount').textContent=visible.length+' baru';
+  $('#alertsBack').hidden=!selectedAlertGroup;
+  const mark=$('#markAllBossNotify');
+  mark.hidden=!visible.length;
+  mark.textContent=selectedAlertGroup?'Tandai kategori ini dibaca':'Tandai semua dibaca';
+  mark.onclick=()=>saveAlertReads(visible.map(note=>note.key));
+  const scroll=list.scrollTop;
+  list.replaceChildren();
+  if(!visible.length)list.innerHTML='<div class="notify-empty">Semua sudah dibaca</div>';
+  if(selectedAlertGroup){
+    for(const note of visible){
+      const row=document.createElement('div');
+      row.className='alertDetail';
+      row.innerHTML='<div class="alertCopy"><b>'+esc(note.title)+'</b><small>'+esc(note.desc)+'</small><button class="readOne">Tandai dibaca</button></div><button class="inspectAlert">Periksa</button>';
+      row.querySelector('.readOne').onclick=()=>markBossNotificationRead(note.key);
+      row.querySelector('.inspectAlert').onclick=()=>bossNotifAction(note.key,note.page);
+      list.append(row);
+    }
+  }else{
+    for(const [group,items] of groups){
+      if(!items.length)continue;
+      const [name,icon,ink,tint]=group;
+      const button=document.createElement('button');
+      button.className='alertGroup';
+      button.style.setProperty('--ink',ink);
+      button.style.setProperty('--tint',tint);
+      const latest=items[0];
+      const preview=latest.key.startsWith('dout:')||latest.key.startsWith('dlow:')?latest.desc:latest.title;
+      button.innerHTML='<i aria-hidden="true">'+icon+'</i><div class="alertCopy">'+name+'<small>'+esc(preview)+'</small></div><strong>'+items.length+'</strong>';
+      button.onclick=()=>{
+        selectedAlertGroup=group;
+        list.scrollTop=0;
+        displayAlertGroups(unread);
+      };
+      list.append(button);
+    }
+  }
+  list.scrollTop=scroll;
 }
 function bossNotifAction(key,page){
   markBossNotificationRead(key);
@@ -3081,30 +3176,15 @@ function renderBossNotifications(){
     add('sales:'+today+':'+salesToday.length+':'+latest?.id,'💰','Penjualan hari ini '+rupiah(salesToday.reduce((a,x)=>a+Number(x.amount||0),0)),salesToday.length+' transaksi tercatat hari ini.','salesrecap','Omzet hari ini',latest);
   }
 
-  // Satu timeline global: notifikasi paling baru SELALU di atas, tanpa dipisah per kategori.
   notes.sort((a,b)=>b.sortAt-a.sortAt||String(b.key).localeCompare(String(a.key)));
   bossNotifications=notes;
-
-  if(Array.isArray(window.v36Notifs)){
-    const seen=new Set(window.v36Notifs.map(n=>String(n.k||n.key||'')));
-    notes.forEach(n=>{
-      if(seen.has(String(n.key)))return;
-      window.v36Notifs.push({k:n.key,ico:n.icon,t:n.title,m:n.desc+(n.meta?' • '+n.meta:'')});
-      seen.add(String(n.key));
-    });
-  }
-
   const read=bossNotifReadSet();
-  const unread=notes.filter(n=>!read.has(n.key));
-  const badge=$('#bossBellBadge'),list=$('#bossNotifyList');
-  if(badge){
-    badge.textContent=unread.length>99?'99+':unread.length;
-    badge.classList.toggle('hidden',unread.length===0);
-  }
-
-  // Item yang sudah dibaca tidak dimunculkan lagi. Read-state disimpan di Supabase,
-  // jadi refresh/login ulang tidak membuat notifikasi lama muncul kembali.
-  if(list)list.innerHTML=unread.length?unread.map(n=>`<div class="notify-item unread"><span class="notify-icon">${n.icon}</span><span class="notify-copy"><div class="notify-title">${esc(n.title)}</div><div class="notify-desc">${esc(n.desc)}</div><div class="notify-meta">${esc(n.meta||'')}</div><div class="notify-actions"><button class="notify-mini" onclick="bossNotifAction('${n.key}','${n.page}')">Periksa</button><button class="notify-mini gray" onclick="markBossNotificationRead('${n.key}')">Tandai dibaca</button></div></span></div>`).join(''):`<div class="notify-empty"><div style="font-size:28px">✅</div><b>Semua sudah dibaca</b><div style="margin-top:5px">Notifikasi baru akan muncul otomatis di bagian paling atas.</div></div>`;
+  const unread=notes.filter(note=>!read.has(note.key));
+  const badge=$('#bossBellBadge');
+  badge.textContent=unread.length>99?'99+':unread.length;
+  badge.classList.toggle('hidden',!unread.length);
+  displayAlertGroups(unread);
+  if(typeof window.updateAlertSound==='function')window.updateAlertSound(unread);
 }
 window.markBossNotificationRead=markBossNotificationRead;
 window.markAllBossNotificationsRead=markAllBossNotificationsRead;
@@ -5678,11 +5758,18 @@ $('#importBatch').onclick=async()=>{
 
 $('#bossBell').onclick=(e)=>{
   e.stopPropagation();
+  selectedAlertGroup=null;
+  $('#bossNotifyList').scrollTop=0;
   renderBossNotifications();
   $('#bossNotifyPanel').classList.toggle('hidden');
 };
 $('#closeBossNotify').onclick=()=>$('#bossNotifyPanel').classList.add('hidden');
-$('#markAllBossNotify').onclick=markAllBossNotificationsRead;
+$('#alertsBack').onclick=()=>{
+  selectedAlertGroup=null;
+  $('#bossNotifyList').scrollTop=0;
+  renderBossNotifications();
+};
+$('#bossNotifyPanel').addEventListener('click',event=>event.stopPropagation());
 document.addEventListener('click',(e)=>{
   const p=$('#bossNotifyPanel'), b=$('#bossBell');
   if(p&&!p.classList.contains('hidden')&&!p.contains(e.target)&&!b.contains(e.target))p.classList.add('hidden');
@@ -6305,62 +6392,15 @@ function v364MarkAll(){
   Object.keys(st).forEach(k=>{if(st[k].active)st[k].read=true});
   v364WriteState(st);v364Render();
 }
-function v364Render(){
-  const items=Array.isArray(window.v36Notifs)?window.v36Notifs:[];
+window.updateAlertSound=function(unread){
   v364SoundButton();
-  if(!items.length)return;
-
-  const st=v364Sync(items);
-  const fresh=items.filter(n=>st[v364Key(n)]?.active&&!st[v364Key(n)]?.read)
-    .sort((a,b)=>(st[v364Key(b)]?.firstSeen||0)-(st[v364Key(a)]?.firstSeen||0)||v364Priority(a)-v364Priority(b));
-  const old=items.filter(n=>st[v364Key(n)]?.active&&st[v364Key(n)]?.read)
-    .sort((a,b)=>v364Priority(a)-v364Priority(b)||(st[v364Key(b)]?.firstSeen||0)-(st[v364Key(a)]?.firstSeen||0));
-
-  const list=document.querySelector('#v36NotifList,#bossNotifyList,.notify-list');
-  if(!list)return;
-
-  const card=(n,isNew)=>{
-    const k=v364Key(n),ts=st[k]?.firstSeen||Date.now();
-    return `<div class="v36ni ${isNew?'unread v364-card-new':''}" data-v364-key="${v364Escape(k)}">
-      <div class="v36ico">${n.ico||'🔔'}</div>
-      <div>
-        <div class="v36title">${v364Escape(n.t||'Notifikasi')}${isNew?'<span class="v364-tag">BARU</span>':''}</div>
-        <div class="v36msg">${v364Escape(n.m||'')}</div>
-        <div class="v364-time">🕒 Masuk ${v364Clock(ts)}${isNew?' • belum dibaca':' • sudah dibaca'}</div>
-      </div>
-    </div>`;
-  };
-
-  list.innerHTML=
-    `<div class="v364-section new">🆕 NOTIFIKASI BARU (${fresh.length})</div>`+
-    (fresh.length?fresh.map(n=>card(n,true)).join(''):'<div class="v36empty" style="padding:14px">Tidak ada notifikasi baru.</div>')+
-    `<div class="v364-section old">⚠️ MASIH PERLU DITANGANI (${old.length})</div>`+
-    (old.length?old.map(n=>card(n,false)).join(''):'<div class="v36empty" style="padding:14px">✅ Tidak ada notifikasi lama.</div>');
-
-  list.querySelectorAll('[data-v364-key]').forEach(el=>{
-    el.onclick=()=>v364MarkOne(el.dataset.v364Key);
-  });
-
-  const badge=document.querySelector('#bossBellBadge,.v36badge');
-  if(badge){
-    badge.textContent=fresh.length>99?'99+':fresh.length;
-    badge.style.display=fresh.length?'grid':'none';
-  }
-
-  const readAll=document.querySelector('#v36ReadAll,#bossNotifyReadAll');
-  if(readAll&&!readAll.dataset.v364){
-    readAll.dataset.v364='1';
-    readAll.onclick=e=>{e.stopPropagation();v364MarkAll()};
-  }
-
-  const current=new Set(fresh.map(v364Key));
-  if(v364Initialised){
-    const added=[...current].filter(k=>!v364KnownKeys.has(k));
-    if(added.length)v364Ring();
-  }else{
-    v364Initialised=true;
-  }
-  v364KnownKeys=current;
+  const keys=new Set(unread.map(note=>note.key));
+  if(v364Initialised&&unread.some(note=>!v364KnownKeys.has(note.key)))v364Ring();
+  v364KnownKeys=keys;
+  v364Initialised=true;
+};
+function v364Render(){
+  v364SoundButton();
 }
 async function v364Refresh(){
   if(v364Busy)return;
