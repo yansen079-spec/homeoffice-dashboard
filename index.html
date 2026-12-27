@@ -607,13 +607,13 @@ body.seasonal-newyear{
 @media(min-width:901px){
   #dashboard #liveSales70.live70{
     box-sizing:border-box!important;
-    height:410px!important;min-height:410px!important;max-height:410px!important;
+    height:auto!important;min-height:410px!important;max-height:none!important;
     display:block!important;padding:17px 22px!important;
   }
   #liveSales70 .live70-heading{height:30px;margin-bottom:10px}
   #liveSales70 .live70-layout{
     display:grid!important;grid-template-columns:minmax(0,3.5fr) minmax(235px,1fr)!important;
-    gap:18px!important;height:calc(100% - 40px)!important;min-height:0!important;
+    gap:18px!important;height:auto!important;min-height:0!important;
     align-items:start!important;
   }
   #liveSales70 .live70-chartmain{display:block!important;min-width:0!important;min-height:0!important}
@@ -1017,6 +1017,12 @@ body.yan-dark{background:#071427!important;color:#e8f0ff!important;color-scheme:
 <link rel="stylesheet" href="./premium-dark-v69.css">
 <link rel="stylesheet" href="./premium-dark-v70.css">
 <style id="boss-overview">
+#dashboard .dash43-header { flex-wrap:wrap }
+#dashboard .dash43-header > div:first-child { flex:1 1 auto }
+#dashboard #yanThemeV68 { position:static; align-self:center; z-index:auto }
+@media(max-width:768px){
+  #dashboard #yanThemeV68 { align-self:flex-start; margin-top:6px }
+}
 #dashboard.boss-overview {
   display: flex;
   flex-direction: column;
@@ -2529,7 +2535,7 @@ const SUPABASE_URL = 'https://ltffbxrggflevlilqmze.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_svtQE6pna4HvyU07igxRnA_eUdi0rNJ';
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
-let currentAuth=null,currentEmployee=null,employees=[],attendance=[],tasks=[],leaveRequests=[],officeSettings=null;
+let currentAuth=null,currentEmployee=null,employees=[],attendance=[],leaveRequests=[],officeSettings=null;
 let productStocks=[],stockHistory=[],stockRealtimeChannel=null;
 let attendanceArchive=[];
 let routineJobs=[],routineChecks=[],digitalItems=[],digitalSecrets={},digitalBatchPreview=[];
@@ -2804,31 +2810,33 @@ async function refreshData(){
   const retry=$('#retryMainData');
   retry.disabled=true;
   try{
-    const [settingsResult,employeeRows,payrollResult,attendanceRows,taskRows,leaveRows]=await Promise.all([
+    const labels=['Pengaturan kantor','Karyawan','Pengaturan gaji','Absensi','Pengajuan'];
+    const results=await Promise.allSettled([
       sb.from('office_settings').select('*').eq('id',1).maybeSingle(),
       admin?readDashboardPages(()=>sb.from('employees').select('*').order('full_name').order('id')):[employee],
       admin?sb.from('payroll_settings').select('*').eq('id',1).maybeSingle():null,
       readDashboardPages(()=>{
-        const query=sb.from('attendance').select(admin?'*, employees(full_name)':'*').order('attendance_date',{ascending:false}).order('id');
+        const query=sb.from('attendance').select('*').order('attendance_date',{ascending:false}).order('id');
         return admin?query:query.eq('employee_id',employee.id);
       }),
       readDashboardPages(()=>{
-        const query=sb.from('tasks').select(admin?'*, assignee:employees!tasks_assigned_to_fkey(full_name)':'*').order('created_at',{ascending:false}).order('id');
-        return admin?query:query.eq('assigned_to',employee.id);
-      }),
-      readDashboardPages(()=>{
-        const query=sb.from('leave_requests').select(admin?'*, employees(full_name)':'*').order('created_at',{ascending:false}).order('id');
+        const query=sb.from('leave_requests').select('*').order('created_at',{ascending:false}).order('id');
         return admin?query:query.eq('employee_id',employee.id);
       })
     ]);
     if(request!==mainDataRequest||employee!==currentEmployee)return;
-    if(settingsResult.error||payrollResult?.error)throw settingsResult.error||payrollResult.error;
+    const failed=results.flatMap((result,index)=>result.status==='rejected'||result.value?.error?[labels[index]]:[]);
+    if(failed.length){
+      console.error('Permintaan gagal',results.filter(result=>result.status==='rejected'||result.value?.error));
+      throw new Error(failed.join(', '));
+    }
+    const [settingsResult,employeeRows,payrollResult,attendanceRows,leaveRows]=results.map(result=>result.value);
     officeSettings=settingsResult.data||{office_name:'HomeOffice',work_start:'09:00:00',late_after:'09:15:00',work_end:'21:00:00',work_monday:true,work_tuesday:true,work_wednesday:true,work_thursday:true,work_friday:true,work_saturday:true,work_sunday:false};
     employees=employeeRows;
     if(payrollResult?.data)payrollSettings=payrollResult.data;
-    attendance=attendanceRows.map(row=>({...row,name:admin?(row.employees?.full_name||'-'):employee.full_name}));
-    tasks=taskRows.map(row=>({...row,assignee_name:admin?(row.assignee?.full_name||'-'):employee.full_name}));
-    leaveRequests=leaveRows.map(row=>({...row,employee_name:admin?(row.employees?.full_name||'-'):employee.full_name}));
+    const names=new Map(employeeRows.map(person=>[person.id,person.full_name]));
+    attendance=attendanceRows.map(row=>({...row,name:names.get(row.employee_id)||'-'}));
+    leaveRequests=leaveRows.map(row=>({...row,employee_name:names.get(row.employee_id)||'-'}));
     mainDataReady=true;
     mainDataUnavailable=false;
     status.parentElement.removeAttribute('data-main-data-pending');
@@ -2838,9 +2846,8 @@ async function refreshData(){
     if(request!==mainDataRequest||employee!==currentEmployee)return;
     mainDataUnavailable=true;
     console.error('Gagal memuat data utama',error);
-    $('#mainDataMessage').textContent=mainDataReady
-      ? 'Data utama gagal diperbarui. Absensi dan penggajian masih menampilkan data terakhir.'
-      : 'Data utama belum tersedia. Muat ulang data sebelum memakai absensi atau penggajian.';
+    $('#mainDataMessage').textContent='Gagal memuat data ('+error.message+'). '+
+      (mainDataReady?'Absensi dan penggajian masih menampilkan data terakhir.':'Silakan coba lagi.');
     status.classList.remove('hidden');
   }finally{
     if(request===mainDataRequest)retry.disabled=false;
@@ -7123,7 +7130,7 @@ document.addEventListener('click', async function(e){
      chosen=b.dataset.mode;try{localStorage.setItem(key,chosen)}catch(err){}
      apply(chosen);
    });
-   document.body.appendChild(bar);apply(chosen);
+   document.querySelector('#dashboard .dash43-header').appendChild(bar);apply(chosen);
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount,{once:true});else mount();
 })();
