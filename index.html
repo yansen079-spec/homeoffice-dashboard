@@ -1016,6 +1016,73 @@ body.yan-dark{background:#071427!important;color:#e8f0ff!important;color-scheme:
 </style>
 <link rel="stylesheet" href="./premium-dark-v69.css">
 <link rel="stylesheet" href="./premium-dark-v70.css">
+<style id="boss-overview">
+#dashboard.boss-overview {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  font-variant-numeric: tabular-nums;
+}
+#dashboard.boss-overview.hidden { display: none !important }
+#dashboard.boss-overview > * { min-width: 0; margin-block: 0 !important }
+#dashboard.boss-overview .dash43-header {
+  align-items: center;
+  gap: 12px;
+}
+#dashboard.boss-overview .dash43-header h1 {
+  font-size: clamp(24px, 3vw, 36px);
+  letter-spacing: -.04em;
+  margin: 0 0 7px;
+}
+#dashboard.boss-overview :is(.dash43-eyebrow,.dash43-welcome,.dash43-date-icon,.dash43-kpi small) { display: none }
+#dashboard.boss-overview .dash43-date-pill {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+  text-align: right;
+}
+#dashboard.boss-overview .dash43-date-sub { justify-content: flex-end }
+#dashboard.boss-overview #liveSales70.live70 {
+  background: radial-gradient(ellipse at 82% 0%, #214899 0%, transparent 58%), #0c1e42 !important;
+  border-radius: 20px;
+  box-shadow: 0 8px 22px #132e6312;
+}
+#dashboard.boss-overview #live70Revenue {
+  font-size: clamp(26px, 3vw, 42px) !important;
+  letter-spacing: -.035em;
+  overflow-wrap: anywhere;
+}
+#dashboard.boss-overview .live70-controls button.active { background: #315cce; color: white }
+#dashboard.boss-overview .dash43-kpis {
+  grid-template-columns: repeat(4,minmax(0,1fr));
+  gap: 12px;
+}
+#dashboard.boss-overview :is(.dash43-kpi,.dash43-panel,.dash43-section) {
+  box-shadow: 0 2px 4px #12356606;
+  border-radius: 16px;
+}
+#dashboard.boss-overview .dash43-kpi { padding: 18px; gap: 14px }
+#dashboard.boss-overview .dash43-kpi b { font-size: 30px; margin: 6px 0 0 }
+#dashboard.boss-overview .dash43-kpi span { font-weight: 600 }
+#dashboard.boss-overview .dash43-kpi-icon { flex-shrink: 0 }
+#dashboard.boss-overview #mgFill { background: linear-gradient(90deg,#2957d4,#4c9dfb) !important }
+#dashboard.boss-overview #mgPercent { color: #3878e5 !important }
+@media(max-width:1100px){
+  #dashboard.boss-overview .dash43-kpis { grid-template-columns: repeat(2,minmax(0,1fr)) }
+}
+@media(max-width:768px){
+  #dashboard.boss-overview { gap: 12px }
+  #dashboard.boss-overview .dash43-header { align-items: flex-start; gap: 4px }
+  #dashboard.boss-overview .dash43-date-copy { display:flex; align-items:baseline; gap:10px; flex-wrap:wrap }
+  #dashboard.boss-overview .dash43-kpis { gap: 8px }
+  #dashboard.boss-overview .dash43-kpi { padding: 12px; gap: 6px }
+  #dashboard.boss-overview .dash43-kpi b { font-size: 25px }
+  #dashboard.boss-overview .dash43-kpi-icon { display:none }
+  #dashboard.boss-overview .dash43-section-head { align-items: flex-start }
+  #dashboard.boss-overview .live70-summary > div { min-width:0; max-width:100% }
+}
+</style>
 </head>
 <body>
 <section id="login" class="login">
@@ -2636,6 +2703,14 @@ async function boot(user){
   }
   currentEmployee=emp;
   $('#login').classList.add('hidden');$('#app').classList.remove('hidden');
+  const dashboard=$('#dashboard');
+  const isBoss=emp.role==='admin';
+  dashboard.classList.toggle('boss-overview',isBoss);
+  dashboard.querySelector('h1').textContent=isBoss?'Ringkasan hari ini':'Dashboard';
+  if(isBoss){
+    const attendanceCards=dashboard.querySelector('.dash43-kpis');
+    attendanceCards.before($('#liveSales70'),$('#monthlyGoalCard'));
+  }
   $('#sideName').textContent=emp.full_name;
   $('#sideRole').textContent=emp.role==='admin'?'Bos / Administrator':emp.job_title||'Karyawan';
   $('#roleBadge').textContent=emp.role==='admin'?'AKSES BOS':'AKSES KARYAWAN';
