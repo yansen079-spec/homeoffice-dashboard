@@ -3155,7 +3155,11 @@ const businessHub=(()=>{
   async function buyers(token){
     const rows=await readDashboardPages(()=>sb.from('sales_transactions').select('id,customer_name,amount').gt('amount',0).order('id'));
     if(token!==version)return;
-    let rewards=null;
+    let rewards=null,boxes=null;
+    try{
+      const list=await readDashboardPages(()=>sb.from('ys_boxes').select('customer_id,ticket,prize,opened_at').order('customer_id'));
+      boxes=new Map(list.map(row=>[row.customer_id,row]));
+    }catch(e){console.warn('Lucky Box belum tersedia')}
     try{
       const history=await readDashboardPages(()=>sb.from('homeoffice_buyer_rewards').select('customer_id,given_at').order('customer_id'));
       rewards=new Map(history.map(row=>[buyerId(row.customer_id),row.given_at]));
@@ -3185,10 +3189,39 @@ const businessHub=(()=>{
         if(count>=100)status='<b class="goodBiz">🎁 Cek hadiah</b>';
         if(rewards?.has(id))status='<b class="goodBiz">Sudah diberikan · '+new Date(rewards.get(id)).toLocaleDateString('id-ID')+'</b>';
         else if(count>=100&&rewards)status='<button class="btn primary" data-rank="'+i+'" '+(busy.has(id)?'disabled':'')+'>🎁 Catat penyerahan</button>';
+        const box=boxes?.get(id);
+        if(boxes&&rewards&&!rewards.has(id)&&(box||count>=100)){
+          if(box&&!box.prize)status='<small>Menunggu dibuka</small>';
+          if(box?.prize)status='<b>'+'Rp'+box.prize.toLocaleString('id-ID')+' · '+new Date(box.opened_at).toLocaleDateString('id-ID')+'</b>'+status;
+          status='<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;justify-content:flex-end">'+
+            '<button class="btn" data-box="'+i+'">'+(box?'Salin link · '+esc(box.ticket.slice(0,8)):'🎁 Buat link')+'</button>'+status+'</div>';
+        }
         return '<div class="lineBiz"><div><b>#'+(i+1)+'　'+esc(id)+'</b><small>'+count+' pembelian</small><progress value="'+Math.min(count,100)+'" max="100"></progress></div>'+status+'</div>';
       }).join('')||empty;
     }
     panel.querySelector('.listBiz').onclick=async event=>{
+      const link=event.target.closest('button[data-box]');
+      if(link&&token===version){
+        const [id]=ranking[Number(link.dataset.box)];
+        if(busy.has(id))return;
+        let ticket=boxes.get(id)?.ticket;
+        if(!ticket&&!confirm('Buat link Lucky Box untuk '+id+'? Setelah dibuat, kado harus dibuka sebelum penyerahan dicatat.'))return;
+        busy.add(id);
+        link.disabled=true;
+        try{
+          if(!ticket){
+            const {data,error}=await sb.rpc('ys_issue',{buyer:id});
+            if(error||!data)throw error;
+            ticket=data;
+          }
+          const url='https://yanstore-luckybox.vercel.app/#'+ticket;
+          try{await navigator.clipboard.writeText(url);alert('Link pribadi '+id+' disalin. Kirim hanya ke pelanggan yang bersangkutan.')}
+          catch{prompt('Salin link pribadi '+id,url)}
+          if(token===version)open();
+        }catch{alert('Link belum terkonfirmasi. Muat ulang peringkat.')}
+        finally{busy.delete(id);link.disabled=false}
+        return;
+      }
       const button=event.target.closest('button[data-rank]');
       if(!button||token!==version)return;
       const [id]=ranking[Number(button.dataset.rank)];
