@@ -1316,6 +1316,97 @@ body.yan-dark{background:#071427!important;color:#e8f0ff!important;color-scheme:
       <span id="mainDataMessage">Memuat data absensi dan penggajian...</span> <button type="button" class="btn" id="retryMainData" disabled>Coba lagi</button>
     </div>
     <section id="dashboard" class="page">
+<style>#winterHO{grid-column:1/-1;min-width:0}#winterHO [hidden]{display:none!important}#winterHO #season canvas{position:static;max-width:100%}#winterHO #season b{color:white}
+#season{position:relative;margin:0 0 16px;border-radius:18px;background:linear-gradient(115deg,#091936,#16496a 65%,#117576);overflow:hidden;color:white}
+#season canvas{width:100%;height:146px;display:block;pointer-events:none}
+#season div{position:absolute;top:43px;left:22px;pointer-events:none}
+#season b{display:block;font-size:24px;letter-spacing:-.7px;margin-top:5px}
+#season span{font-size:10px;letter-spacing:2px;font-weight:800;color:#ffdc91}
+#switches{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+#switches button,#switches select{padding:7px 10px;font:600 13px 'Segoe UI';border:1px solid #cad8ea;border-radius:10px;background:white;color:#213753;cursor:pointer}
+#switches button[aria-pressed=true]{background:#1549b7;color:white}
+#switches select{margin-right:auto;max-width:100%}
+@media(max-width:600px){#season b{font-size:18px}#season div{left:13px;top:33px}#season canvas{height:175px}#switches select{width:100%}}
+</style>
+<div id="winterHO" hidden><div id="switches"><select aria-label="Tema" id="winterTheme"><option>Natal</option><option>Tahun Baru</option><option>Otomatis · WIB</option></select><button>Off</button><button>Minimal</button><button>Full</button></div>
+<div id="season"><canvas aria-hidden="true"></canvas><div><span>YANSTORE　✦　NATARU</span><b>Selamat Natal</b></div></div>
+</div><script>
+(()=>{
+const get=id=>document.getElementById(id),root=get('winterHO');
+const scene=get('season'),bar=get('switches'),theme=get('winterTheme'),cv=scene.firstElementChild,c=cv.getContext('2d');
+theme.selectedIndex=2;
+let w,h,level=matchMedia('(prefers-reduced-motion: reduce)').matches?1:2,frame,last=0,ny=false;
+const dots=Array.from({length:155},()=>[Math.random(),Math.random(),Math.random()]);
+try{const l=localStorage.getItem('hoNataruMode');if(['0','1','2'].includes(l))level=Number(l)}catch{}
+function circle(x,y,r,color,glow=0){
+ c.beginPath();c.arc(x,y,r,0,7);c.fillStyle=color;c.shadowColor=color;c.shadowBlur=glow;c.fill();c.shadowBlur=0
+}
+function path(color,width,...pts){
+ c.beginPath();for(let i=0;i<pts.length;i+=2)c.lineTo(pts[i],pts[i+1]);
+ if(width){c.strokeStyle=color;c.lineWidth=width;c.stroke()}else{c.fillStyle=color;c.fill()}
+}
+function draw(ms){
+ if(level===2&&!document.hidden&&scene.clientWidth)frame=requestAnimationFrame(draw);
+ if(ms&&ms-last<33)return;
+ last=ms;const t=ms/1000,m=w<600;
+ c.clearRect(0,0,w,h);c.lineCap='round';
+ for(let [a,b,z] of dots.slice(0,65))circle(a*w,b*h,.45+z*.6,'rgba(255,255,255,'+(.55+.4*Math.sin(t*2+z*50))+')');
+ circle(w*.885,55,17,'#ffe8ac',22);
+ for(let j=0;j<2;j++){
+ for(let i=0;i<w+36;i+=18){
+ let y=h-12+j*9+6*Math.sin(i*.02+j),s=(18+24*Math.sin(i*4)**2)*(i>w*.73?1.42:.67);
+ for(let k=0;k<3;k++){let p=y-s+k*s*.24,r=s*(.17+k*.056);path(j?'#0a273e':'#155069',0,i,p,i-r,p+s*.55,i+r,p+s*.55)}
+ if(j&&i>w*.75&&!ny)for(let k=1;k<7;k++)circle(i+Math.sin(k*8)*k*1.2,y-s+k*s*.13,1.3,k%2?'#ffd576':'#67ffd9',4+4*Math.sin(t*3+k))
+ }}
+ for(let x=0;x<w;x+=3){
+ let y=4+12*Math.sin(x*Math.PI/155)**2;path('#132235',1.6,x,y,x+3,4+12*Math.sin((x+3)*Math.PI/155)**2);
+ if(x%24===0)circle(x,y+4,3,['#ffe396','#79f6de','#ff847b','#fff7cc'][x/24%4],8+6*Math.sin(t*3+x))
+ }
+ if(ny){
+ for(let k=0;k<3;k++){
+ let u=(t*.46+.33*k+.2)%1,X=w*(.54+.16*k),Y=54+k%2*23;
+ c.globalAlpha=1-u;
+ for(let i=0;i<25;i++){
+ let a=i*6.283/25,R=(1-(1-u)**3)*(34+i%3*7),x=X+Math.cos(a)*R,y=Y+Math.sin(a)*R+36*u*u;
+ path(['#ffce78','#5ff8d5','#ff9cbc'][k],1.6,x,y,x-5*Math.cos(a),y-5*Math.sin(a))
+ }c.globalAlpha=1}
+ }else{
+ const red='#ed5250',gold='#ffe194',fur='#c58652';
+ c.save();c.translate(((w*.61+160+t*(w+320)/17)%(w+320))-160,h*.56+8*Math.sin(t*1.8));c.scale(m?.68:1,m?.68:1);
+ path(gold,1,0,0,48,5,95,-3);
+ path(red,0,-47,-10,-32,-4,0,-4,8,-11,0,8,-39,8);
+ path(gold,2,-44,12,1,12,9,7);circle(-28,-13,10,red);circle(-26,-21,7,'#ffdbc2');circle(-22,-17,5,'white');path(red,0,-36,-24,-34,-35,-19,-24);circle(-35,-35,3,'white');
+ for(let k=0;k<2;k++){
+ c.save();c.translate(37+45*k,Math.sin(t*7+k)*3);
+ for(let j of [-1,1]){
+ let f=j*5+Math.sin(7*t+k)*7;path(fur,2,j*6,1,f,7,f+j*6,11)}
+ path(fur,10,-7,0,6,0,12,-10);circle(15,-11,5,fur);circle(20,-11,2,red,6);
+ path(gold,1.5,13,-15,8,-22,9,-25);path(gold,1.5,10,-19,5,-20);c.restore()
+ }c.restore();
+ }
+ for(let [a,b,z] of dots.slice(0,m?55:135)){
+ let x=(a*w+Math.sin(t*.75+z*17)*14+t*5+w)%w,y=(b*h+t*(12+z*22))%h;
+ circle(x,y,.6+z*1.25,ny?'#ffdf87aa':'#ffffffbd')
+ }
+}
+function refresh(){
+ cancelAnimationFrame(frame);
+ const date=new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Jakarta',month:'2-digit',day:'2-digit'}).format(new Date());
+ ny=theme.selectedIndex===1||theme.selectedIndex===2&&(date>='12/28'||date<='01/07');
+ root.hidden=date<'12/01'&&date>'01/07';
+ scene.hidden=!level||root.hidden;
+ scene.querySelector('b').textContent=ny?'Selamat Tahun Baru':'Selamat Natal';
+ bar.querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',i===level));
+ if(scene.hidden||!scene.clientWidth)return;
+ w=cv.clientWidth;h=cv.clientHeight;cv.width=w*2;cv.height=h*2;c.scale(2,2);draw(0)
+}
+bar.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>{level=i;try{localStorage.setItem('hoNataruMode',i)}catch{}refresh()});
+new ResizeObserver(refresh).observe(root);
+let day=new Date().toLocaleDateString('id-ID',{timeZone:'Asia/Jakarta'});
+setInterval(()=>{const now=new Date().toLocaleDateString('id-ID',{timeZone:'Asia/Jakarta'});if(day!==now){day=now;refresh()}},60000);
+theme.onchange=refresh;window.addEventListener('resize',refresh);document.addEventListener('visibilitychange',refresh);refresh()
+})();
+</script>
       <div class="dash43-header">
         <div>
           <div class="dash43-eyebrow">HOME OFFICE • COMMAND CENTER</div>
@@ -2804,7 +2895,8 @@ let seasonalActiveKeyV60=null;
 let seasonalTimerV60=null;
 
 function applySeasonalThemeV59(force=false){
-  const ev=seasonalEventV59(new Date());
+  const todayWIB=new Date(new Date().toLocaleString('en-US',{timeZone:'Asia/Jakarta'}));
+  const ev=todayWIB.getMonth()===11||(todayWIB.getMonth()===0&&todayWIB.getDate()<=7)?null:seasonalEventV59(todayWIB);
   const nextKey=ev?.key||null;
   if(!force&&seasonalActiveKeyV60===nextKey)return;
   seasonalActiveKeyV60=nextKey;
