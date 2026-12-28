@@ -1977,7 +1977,7 @@ theme.onchange=refresh;window.addEventListener('resize',refresh);document.addEve
         <div>
           <div class="pay48-eyebrow">HOME OFFICE • PENGGAJIAN</div>
           <h1>💰 Penggajian</h1>
-          <div class="muted">Kelola gaji karyawan dengan siklus gajian setiap tanggal 28.</div>
+          <div class="muted">Gaji dihitung sekali per tanggal absen masuk. Pembayaran tetap ditandai manual.</div>
         </div>
         <div class="pay48-actions">
           <button class="btn" id="payrollSettingsBtn">⚙ Atur Potongan</button>
@@ -2005,7 +2005,7 @@ theme.onchange=refresh;window.addEventListener('resize',refresh);document.addEve
         <div class="pay48-stat blue"><div class="pay48-icon">💼</div><div><span>Gaji Kotor</span><b id="pBase">Rp0</b><small>Sebelum potongan</small></div></div>
         <div class="pay48-stat amber"><div class="pay48-icon">⏱</div><div><span>Keterlambatan</span><b id="pLate">0</b><small>Total kejadian</small></div></div>
         <div class="pay48-stat red"><div class="pay48-icon">−</div><div><span>Total Potongan</span><b id="pPenalty">Rp0</b><small>Periode berjalan</small></div></div>
-        <div class="pay48-stat green featured"><div class="pay48-icon">✓</div><div><span>Total Dibayarkan</span><b id="pNet">Rp0</b><small>Gaji bersih</small></div></div>
+        <div class="pay48-stat green featured"><div class="pay48-icon">✓</div><div><span>Total Gaji Bersih</span><b id="pNet">Rp0</b><small>Periode terpilih</small></div></div>
       </div>
 
       <div class="pay51-today-card">
@@ -4674,8 +4674,7 @@ async function loadPayrollDailyPaymentsSafe(){
     const cycle=payrollCycleV50(month);
     const {data,error}=await sb.from('payroll_daily_payments')
       .select('*')
-      .gte('payment_date',cycle.start)
-      .lte('payment_date',cycle.end)
+      .or('and(payment_date.gte.'+cycle.start+',payment_date.lte.'+cycle.end+'),payment_date.eq.'+ymd())
       .order('created_at',{ascending:false});
     if(error)throw error;
     payrollDailyPayments=data||[];
@@ -4690,16 +4689,28 @@ function payrollPaidTodayV49(employeeId){
 }
 
 function payrollTodayAttendanceV49(employeeId){
-  return attendance.find(x=>x.employee_id===employeeId&&x.attendance_date===ymd())||null;
+  const today=ymd();
+  const entries=attendance.filter(x=>x.employee_id===employeeId&&x.attendance_date===today&&hasPayrollCheckIn(x));
+  return entries.find(x=>x.status==='Terlambat')||entries[0]||null;
+}
+
+function earnedToday(employeeId,rate){
+  const row=payrollTodayAttendanceV49(employeeId);
+  if(!row)return 0;
+  return Math.max(0,Number(rate||0)-(row.status==='Terlambat'?Number(payrollSettings?.late_penalty||0):0));
+}
+
+function hasPayrollCheckIn(row){
+  return Boolean(String(row.check_in??'').trim());
 }
 
 window.payDailySalaryV49=async employeeId=>{
   const emp=employees.find(x=>x.id===employeeId);
   if(!emp)return;
-  const daily=Number(emp.daily_salary||0);
+  const daily=earnedToday(employeeId,emp.daily_salary);
   const existing=payrollPaidTodayV49(employeeId);
   if(existing){alert('Gaji hari ini sudah ditandai dibayar.');return}
-  if(daily<=0){alert('Atur gaji harian karyawan terlebih dahulu.');return}
+  if(daily<=0){alert('Tidak ada gaji yang bisa ditandai hari ini.');return}
   const method=$('#payMethod-'+employeeId)?.value||'Transfer';
   if(!confirm('Tandai gaji harian '+emp.full_name+' sebesar '+rupiah(daily)+' sebagai SUDAH DIBAYAR hari ini via '+method+'?'))return;
   const {error}=await sb.from('payroll_daily_payments').insert({
@@ -4744,8 +4755,9 @@ function getPayrollRows(){
 
   return staff.map(emp=>{
     let a=attendance.filter(x=>x.employee_id===emp.id && x.attendance_date && x.attendance_date>=cycle.start && x.attendance_date<=cycle.end);
-    let paidDays=a.filter(x=>x.check_in&&x.check_out).length;
-    let late=a.filter(x=>x.status==='Terlambat').length;
+    const checkedIn=a.filter(hasPayrollCheckIn);
+    const paidDays=new Set(checkedIn.map(x=>x.attendance_date)).size;
+    const late=new Set(checkedIn.filter(x=>x.status==='Terlambat').map(x=>x.attendance_date)).size;
     let izin=a.filter(x=>x.status==='Izin').length;
     let sakit=a.filter(x=>x.status==='Sakit').length;
     let cuti=leaveRequests.filter(x=>x.employee_id===emp.id&&x.status==='Disetujui'&&x.leave_type==='Cuti'&&x.start_date&&x.start_date>=cycle.start&&x.start_date<=cycle.end).length;
@@ -4780,13 +4792,13 @@ function renderPayroll(){
   const todayLabel=new Date().toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
   if($('#pay51TodayTitle'))$('#pay51TodayTitle').textContent=todayLabel;
   const todayPaid=rows.filter(x=>payrollPaidTodayV49(x.emp.id));
-  const todayEligible=rows.filter(x=>Number(x.daily||0)>0);
+  const todayEligible=rows.filter(x=>earnedToday(x.emp.id,x.daily)>0);
   const todayUnpaid=todayEligible.filter(x=>!payrollPaidTodayV49(x.emp.id));
   if($('#pay51PaidCount'))$('#pay51PaidCount').textContent=todayPaid.length;
   if($('#pay51UnpaidCount'))$('#pay51UnpaidCount').textContent=todayUnpaid.length;
   if($('#pay51PaidAmount'))$('#pay51PaidAmount').textContent=rupiah(todayPaid.reduce((s,x)=>s+Number(payrollPaidTodayV49(x.emp.id)?.amount||0),0));
   if($('#pay51TodayList')){
-    const quickRows=rows.filter(x=>Number(x.daily||0)>0);
+    const quickRows=rows.filter(x=>todayEligible.includes(x)||todayPaid.includes(x));
     $('#pay51TodayList').innerHTML=quickRows.length?quickRows.map(x=>{
       const p=payrollPaidTodayV49(x.emp.id);
       return `<div class="pay51-today-row">
@@ -4796,7 +4808,7 @@ function renderPayroll(){
           <small>${p?(esc(p.method)+' • '+esc(new Date(p.paid_at||p.created_at).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'}))):'Belum ditandai hari ini'}</small>
         </div>
       </div>`;
-    }).join(''):'<div class="pay51-empty">Belum ada karyawan dengan gaji harian yang sudah diatur.</div>';
+    }).join(''):'<div class="pay51-empty">Belum ada gaji harian yang tercatat hari ini.</div>';
   }
 
   $('#payrollRows').innerHTML=rows.length?rows.map(x=>{
@@ -4829,16 +4841,18 @@ function renderPayroll(){
 
       ${(()=>{
         const paid=payrollPaidTodayV49(x.emp.id);
-        const canPay=!paid&&Number(x.daily)>0;
+        const entered=!!payrollTodayAttendanceV49(x.emp.id);
+        const amountToday=earnedToday(x.emp.id,x.daily);
+        const canPay=!paid&&amountToday>0;
         return `<div class="pay49-daily-pay">
           <div class="pay49-daily-main">
             <div>
-              <span>Gaji Hari Ini</span>
-              <b>${rupiah(x.daily)}</b>
+              <span>${paid?'Dibayar Hari Ini':'Gaji Hari Ini'}</span>
+              <b>${rupiah(paid?paid.amount:amountToday)}</b>
             </div>
             ${paid
               ? `<div class="pay49-paid"><strong>✓ Sudah Dibayar</strong><small>${esc(paid.method)} • ${esc(new Date(paid.paid_at||paid.created_at).toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'}))}</small></div>`
-              : `<div class="pay49-unpaid"><strong>Belum Dibayar</strong><small>Ditandai manual oleh Bos</small></div>`
+              : `<div class="pay49-unpaid"><strong>${entered?'Belum Dibayar':'Belum absen masuk'}</strong><small>Ditandai manual oleh Bos</small></div>`
             }
           </div>
           <div class="pay49-daily-actions">
@@ -5448,7 +5462,7 @@ function renderBossActionCenterV53(){
     });
   }
 
-  const salaryStaff=active.filter(e=>Number(e.daily_salary||0)>0);
+  const salaryStaff=active.filter(e=>earnedToday(e.id,e.daily_salary)>0);
   const unpaidSalary=salaryStaff.filter(e=>!payrollPaidTodayV49(e.id));
   if(unpaidSalary.length)actions.push({
     icon:'Rp',tone:'green',title:unpaidSalary.length+' gaji harian belum ditandai',
