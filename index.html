@@ -1276,6 +1276,7 @@ body.yan-dark{background:#071427!important;color:#e8f0ff!important;color-scheme:
         <button data-page="employees" class="adminOnly">Karyawan</button>
         <button data-page="recap" class="adminOnly">Rekap Absensi</button>
         <button data-page="payroll" class="adminOnly">Penggajian</button>
+        <button data-page="commission">Komisi</button>
       </div>
       <div class="menuGroup">
         <div class="menuLabel">Penjualan & Stok</div>
@@ -1555,6 +1556,17 @@ theme.onchange=refresh;window.addEventListener('resize',refresh);document.addEve
       </div>
       <div id="layoutTray" class="layoutTools" hidden></div>
     </section>
+    <style>
+    #app .side [data-page="commission"]{--menu-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.7'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M8 16L16 8M9 9h1M14 15h1'/%3E%3C/svg%3E")}
+    #commission .cmRow{display:flex;gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between}
+    #commission article,#commission form{padding:16px;border:1px solid #8295bc55;background:var(--card,#fff);border-radius:15px;margin:12px 0;overflow-wrap:anywhere}
+    #commission .cmGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr));gap:12px}
+    #commission input,#commission select{min-width:0;max-width:100%}
+    #commission small{display:block;margin:7px 0;line-height:1.5}
+    #commission .cmGrid b{display:block;font-size:21px;margin-top:5px}
+    #commission .cmFlag{font-weight:bold;color:#c47210}
+    </style>
+    <section class="page hidden" id="commission"></section>
     <section id="attendance" class="page hidden">
       <div class="att44-head">
         <div>
@@ -3403,7 +3415,104 @@ async function boot(user){
   }
 }
 
+function openCommission(){
+ const root=$('#commission'),admin=currentEmployee.role==='admin';
+ const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Jakarta'}).format(new Date());
+ const labels={pending:'Menunggu',approved:'Disetujui',rejected:'Ditolak'};
+ const money=n=>'Rp'+(3000*n).toLocaleString('id-ID');
+ const key=(...a)=>JSON.stringify(a.map(x=>String(x||'').trim().toLowerCase().replace(/\s+/g,' ')));
+ const field=(title,name,attrs)=>'<label class="field">'+title+'<input name="'+name+'" '+attrs+'></label>';
+ root.innerHTML=`<div class="cmRow"><div><h2>${admin?'Verifikasi Komisi':'Komisi Saya'}</h2>
+ <small>Pesanan luar grup · Rp3.000 per pesanan yang disetujui</small></div>
+ <div class="cmRow"><input type="month" aria-label="Bulan pesanan" class="input" id="cmMonth" value="${today.slice(0,7)}"><button class="btn" id="cmReload">Muat ulang</button></div></div>
+ ${admin?'':`<form><h3>Ajukan pesanan</h3><div class="cmGrid">
+ ${field('Nama pembeli','buyer','required maxlength=120')}
+ ${field('Nama produk','product','required maxlength=180')}
+ ${field('Tanggal pesanan','ordered_on','required type=date value='+today+' max='+today)}
+ ${field('Jumlah akun','quantity','required type=number min=1 max=9999 value=1')}
+ ${field('No. pesanan (opsional)','reference','maxlength=180')}</div>
+ <small>Isi satu kali per pesanan, termasuk untuk pembelian beberapa akun. Periksa sebelum mengirim.</small>
+ <button class="btn primary">Kirim pengajuan</button></form>`}
+ <p role="status"></p><div class="cmRow" id="cmFilters">
+ ${admin?'<select id="cmStaff" class="input" aria-label="Karyawan"></select>':''}
+ <select class="input" id="cmStatus" aria-label="Status"><option value="">Semua status</option><option value="pending">Menunggu</option><option value="approved">Disetujui</option><option value="rejected">Ditolak</option></select></div>
+ <div id="cmResults"></div>`;
+ const month=$('#cmMonth'),staff=$('#cmStaff'),filter=$('#cmStatus'),out=$('#cmResults'),msg=root.querySelector('p'),form=root.querySelector('form');
+ let seq=0;
+ async function load(){
+  const v=++seq;
+  out.textContent='Memuat komisi…';
+  if(!month.value){out.textContent='Pilih bulan pesanan.';return}
+  const start=month.value+'-01',end=salesDateOffset(start,32).slice(0,7)+'-01';
+  const period=(table,cols,date)=>readDashboardPages(()=>sb.from(table).select(cols).gte(date,start).lt(date,end).order(date,{ascending:false}).order('id'));
+  try{
+   const [rows,team,sales]=await Promise.all([
+    period('order_commissions','*','ordered_on'),
+    admin?readDashboardPages(()=>sb.from('employees').select('id,auth_user_id,full_name').order('id')):[],
+    admin?period('sales_transactions','id,transaction_date,customer_name,product_name,amount','transaction_date').catch(()=>null):[]
+   ]);
+   if(v!==seq||!out.isConnected)return;
+   const names=new Map(team.map(x=>[x.auth_user_id,x.full_name])),name=id=>names.get(id)||'Karyawan '+id.slice(0,6);
+   if(admin){
+    const prev=staff.value;
+    staff.replaceChildren(new Option('Semua karyawan',''));
+    for(const id of new Set(rows.map(x=>x.owner_id)))staff.add(new Option(name(id),id));
+    if(rows.some(x=>x.owner_id===prev))staff.value=prev;
+   }
+   const counts=new Map(),matches=new Map(),add=(map,k)=>map.set(k,(map.get(k)||0)+1);
+   for(const r of rows)add(counts,key(r.ordered_on,r.buyer,r.product));
+   for(const r of sales||[])if(r.amount>0)add(matches,key(r.transaction_date,r.customer_name,r.product_name));
+   function draw(){
+    if(v!==seq||!out.isConnected)return;
+    const list=rows.filter(r=>!staff?.value||r.owner_id===staff.value);
+    const num=s=>list.filter(r=>r.status===s).length;
+    const visible=list.filter(r=>!filter.value||r.status===filter.value);
+    const summary=[['Pengajuan',list.length],['Menunggu',num('pending')],['Disetujui',num('approved')],['Ditolak',num('rejected')],['Komisi valid',money(num('approved'))]];
+    out.innerHTML='<article class="cmGrid">'+summary.map(([title,n])=>'<div>'+title+'<b>'+n+'</b></div>').join('')+'</article>'+
+    (admin?'<small>Pencocokan berdasarkan tanggal, pembeli dan produk. Periksa asal pesanan secara terpisah. Pesanan bulk bisa menghasilkan beberapa baris penjualan.</small>':'')+
+    (visible.map((r,i)=>{
+     const k=key(r.ordered_on,r.buyer,r.product),n=matches.get(k)||0,dup=counts.get(k)>1;
+     return `<article><div class="cmRow"><strong>${esc(r.buyer)} · ${esc(r.product)}</strong><b>${labels[r.status]}</b></div>
+     <small>${admin?esc(name(r.owner_id))+' · ':''}${esc(r.ordered_on)} · ${r.quantity} akun ${r.reference?' · No. '+esc(r.reference):''}</small>
+     ${admin?`<small class="${dup||!n?'cmFlag':''}">${dup?'Kemungkinan duplikat · ':''}${!sales?'Data penjualan gagal dimuat':n?n+' baris penjualan cocok':'Penjualan tidak ditemukan'}</small>`:''}
+     <small>Diajukan ${new Date(r.submitted_at).toLocaleString('id-ID',{timeZone:'Asia/Jakarta'})} WIB${r.reviewed_at?' · Diperiksa '+new Date(r.reviewed_at).toLocaleDateString('id-ID',{timeZone:'Asia/Jakarta'}):''}</small>
+     ${r.reason?'Alasan penolakan · '+esc(r.reason):''}
+     ${admin&&r.status==='pending'?`<div class="cmRow"><button class="btn" data-i="${i}" data-action="rejected">Tolak</button><button class="btn primary" data-i="${i}" data-action="approved">Setujui Rp3.000</button></div>`:''}</article>`;
+    }).join('')||'<article>Tidak ada pengajuan untuk pilihan ini.</article>');
+    out.onclick=async e=>{
+     const b=e.target.closest('[data-action]');if(!admin||!b||v!==seq||!out.isConnected)return;
+     const r=visible[b.dataset.i],status=b.dataset.action;
+     const reason=status==='rejected'?prompt('Alasan penolakan (maks. 500 karakter)')?.trim():null;
+     if(status==='rejected'&&(!reason||reason.length>500))return;
+     if(status==='approved'&&!confirm('Setujui Rp3.000 untuk '+name(r.owner_id)+' · '+r.buyer+' · '+r.product+'? Keputusan final.'))return;
+     b.closest('article').inert=true;
+     try{
+      const {error}=await sb.from('order_commissions').update({status,reason}).eq('id',r.id).eq('status','pending').select('id').single();
+      if(error)throw error;
+     }catch{alert('Keputusan belum terkonfirmasi. Periksa status terbaru.')}
+     if(out.isConnected)load();
+    };
+   }
+   $('#cmFilters').onchange=draw;draw();
+  }catch{if(v===seq)out.textContent='Data komisi gagal dimuat. Periksa koneksi dan akses database.'}
+ }
+ if(form)form.onsubmit=async e=>{
+  e.preventDefault();if(form.inert)return;
+  const row=Object.fromEntries(new FormData(form));for(const k in row)row[k]=row[k].trim();
+  if(!row.buyer||!row.product)return alert('Isi nama pembeli dan produk.');
+  row.quantity=Number(row.quantity);form.inert=true;
+  try{
+   const {error}=await sb.from('order_commissions').insert(row);if(error)throw error;
+   if(!form.isConnected)return;
+   form.reset();month.value=row.ordered_on.slice(0,7);filter.value='';
+   msg.textContent='Pengajuan terkirim. Menunggu verifikasi Bos.';load();
+  }catch(err){msg.textContent=err.code==='23505'?'Nomor pesanan sudah diajukan.':'Pengiriman belum terkonfirmasi. Cek riwayat sebelum mengirim ulang.'}
+  finally{form.inert=false}
+ };
+ month.onchange=$('#cmReload').onclick=load;load();
+}
 function go(id){
+  if(id!=='commission')$('#commission').replaceChildren();
   if((id==='biz'||id==='employees'||id==='recap'||id==='settings'||id==='reports'||id==='payroll'||id==='sellercenter'||id==='businessfinance'||id==='health'||id==='bossmode'||id==='accountvault')&&currentEmployee.role!=='admin')id='dashboard';
   if(id==='profile'&&currentEmployee.role==='admin')id='dashboard';
 
@@ -3418,6 +3527,7 @@ function go(id){
   }
 
   if(id==='biz')businessHub.open();
+  if(id==='commission')openCommission();
   if(id==='profile')renderProfile();
   if(id==='myNotes73')window.notes73Open?.();
   if(id==='businessfinance')loadBusinessFinance();
